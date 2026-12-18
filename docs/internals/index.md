@@ -1,7 +1,3 @@
 # Internals
 
-```{toctree}
-:maxdepth: 2
-
-architecture
-```
+- [Architecture](architecture.md)

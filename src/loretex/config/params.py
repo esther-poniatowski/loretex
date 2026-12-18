@@ -6,13 +6,6 @@ Structured representations of specification parameters for the loretex package.
 This module defines immutable data classes for storing and validating the parameters used in the
 Markdown-to-LaTeX conversion pipeline.
 
-Classes
--------
-SpecParams
-    Encapsulates global parameters extracted from the YAML specification file.
-Chapter
-    Represents a single Markdown document to be converted.
-
 Notes
 -----
 All classes are implemented using the `attrs` library for conciseness, immutability, and built-in
@@ -60,11 +53,6 @@ class Chapter:
         Conversion rule overrides for this chapter.
     title : TitleOutput | None
         Optional title fragment written apart from the chapter body.
-
-    Methods
-    -------
-    from_dict(chapter_dict, output_dir, default_anchor)
-        Construct a Chapter from a YAML specification entry.
     """
 
     md_path: Path
@@ -208,11 +196,6 @@ class SpecParams:
         LaTeX font command for callout body text (e.g. "\\sffamily").
     document_font : str | None
         LaTeX command to set the default document font (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
-
-    Methods
-    -------
-    from_spec(spec)
-        Construct a SpecParams object from a parsed YAML dictionary.
     """
 
     output_dir: Path

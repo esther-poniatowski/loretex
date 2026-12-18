@@ -6,11 +6,6 @@ Markdown-to-LaTeX transformation logic.
 This module provides the legacy ``convert_markdown_to_latex`` helper. It delegates to the
 canonical ``api.convert_string`` entry point so that all conversion paths share a single
 implementation.
-
-Functions
----------
-convert_markdown_to_latex(markdown_text: str, anchor_level: int = 1, options: dict = None) -> str
-    Convert a Markdown string to LaTeX format with specified heading levels and options.
 """
 
 from __future__ import annotations

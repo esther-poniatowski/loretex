@@ -2,13 +2,6 @@
 Module: `loretex.utils.io`
 
 Utility functions for file and I/O operations.
-
-Functions
----------
-load_yaml_spec(path: str) -> dict
-    Load a YAML specification file and return its contents as a dictionary.
-ensure_output_dir(path: Path)
-    Ensure that the specified output directory exists, creating it if necessary.
 """
 from pathlib import Path
 

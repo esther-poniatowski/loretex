@@ -41,6 +41,7 @@ dependencies:
   - sphinxcontrib-napoleon
   - myst-parser
   - sphinx-rtd-theme
+  - sphinx-markdown-builder # Markdown output builder for Sphinx
   - esbonio
   - pip:
       - -e .

@@ -7,13 +7,6 @@ This module declares command-line commands and associated logic using the `typer
 entry point is the `convert` subcommand, which transforms Markdown notes into LaTeX files according
 to a YAML specification.
 
-Functions
----------
-convert(spec_path: Path, force: bool) -> None
-    Convert Markdown notes to LaTeX files based on the provided YAML specification.
-convert_file(input_path: Path, output_path: Path | None, config_path: Path | None) -> None
-    Convert a single Markdown file to LaTeX.
-
 Every path given on the command line is read from the current folder. The spec of ``convert`` is a
 job file, not a configuration file: the paths written in it are relative to its own folder, so that
 a document keeps its spec beside its Markdown. Loretex searches for no configuration file, hence has

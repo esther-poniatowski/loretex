@@ -1,5 +1,31 @@
+<a id="api-reference"></a>
+
 # API Reference
 
-```{toctree}
-:maxdepth: 2
-```
+* [Top-level](top-level.md)
+  * [loretex](top-level.md#loretex)
+  * [Api](top-level.md#module-loretex.api)
+  * [Command Line](top-level.md#module-loretex.cli)
+* [Config](config.md)
+  * [Exceptions](config.md#module-loretex.config.exceptions)
+  * [Params](config.md#module-loretex.config.params)
+  * [Validate](config.md#module-loretex.config.validate)
+* [Conversion](conversion.md)
+  * [Config](conversion.md#module-loretex.conversion.config)
+  * [Constants](conversion.md#module-loretex.conversion.constants)
+  * [Engine](conversion.md#module-loretex.conversion.engine)
+  * [Exceptions](conversion.md#module-loretex.conversion.exceptions)
+  * [Generator](conversion.md#module-loretex.conversion.generator)
+  * [Inline](conversion.md#module-loretex.conversion.inline)
+  * [Labels](conversion.md#module-loretex.conversion.labels)
+  * [Nodes](conversion.md#module-loretex.conversion.nodes)
+  * [Parser](conversion.md#module-loretex.conversion.parser)
+  * [Registry](conversion.md#module-loretex.conversion.registry)
+  * [Transforms](conversion.md#module-loretex.conversion.transforms)
+* [Parsers](parsers.md)
+  * [Markdown Converter](parsers.md#module-loretex.parsers.markdown_converter)
+* [Pipeline](pipeline.md)
+  * [Assembly](pipeline.md#module-loretex.pipeline.assembly)
+  * [Templates](pipeline.md#module-loretex.pipeline.templates)
+* [Utils](utils.md)
+  * [Input and Output](utils.md#module-loretex.utils.io)

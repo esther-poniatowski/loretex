@@ -2,29 +2,20 @@
 
 Converts modular Markdown notes into structured LaTeX documents.
 
-```{toctree}
-:maxdepth: 2
-:caption: User Guide
+## User Guide
 
-guide/installation
-guide/usage
-guide/cli-reference
-guide/configuration
-guide/development
-guide/release-checklist
-```
+- [Installation](guide/installation.md)
+- [Usage](guide/usage.md)
+- [CLI Reference](guide/cli-reference.md)
+- [Configuration](guide/configuration.md)
+- [Development Notes](guide/development.md)
+- [Release Checklist](guide/release-checklist.md)
 
-```{toctree}
-:maxdepth: 2
-:caption: Reference
+## Reference
 
-internals/index
-api/index
-```
+- [Internals](internals/index.md)
+- [API Reference](api/index.md)
 
-```{toctree}
-:maxdepth: 1
-:caption: Architecture Decisions
+## Architecture Decisions
 
-adr/adr-template
-```
+- [ADR [00XX]: [TITLE]](adr/adr-template.md)
