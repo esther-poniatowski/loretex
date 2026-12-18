@@ -84,6 +84,8 @@ Context used for simple placeholder replacement.
 
 #### as_mapping()
 
+Return the value of each placeholder, where a value named content takes precedence.
+
 <a id="loretex.pipeline.templates.render_template"></a>
 
 ### loretex.pipeline.templates.render_template(template_text, context)

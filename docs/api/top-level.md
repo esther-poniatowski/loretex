@@ -151,6 +151,8 @@ Exit status of a usage or spec error.
 
 ### loretex.cli.main_callback(version=<typer.models.OptionInfo object>)
 
+Convert Markdown documents to LaTeX.
+
 <a id="loretex.cli.cli_info"></a>
 
 ### loretex.cli.cli_info()

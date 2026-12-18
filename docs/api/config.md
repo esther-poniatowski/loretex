@@ -129,7 +129,8 @@ Structured representation of a YAML specification file.
   * **date** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Document date for templates.
   * **callout_title_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX font command for callout titles (e.g. “sffamilybfseries”).
   * **callout_body_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX font command for callout body text (e.g. “sffamily”).
-  * **document_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX command to set the default document font (e.g. “renewcommand{familydefault}{sfdefault}”).
+  * **document_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX command to set the default document font
+    (e.g. “renewcommand{familydefault}{sfdefault}”).
 
 <a id="loretex.config.params.SpecParams.output_dir"></a>
 
@@ -207,6 +208,14 @@ Create a SpecParams object from a YAML specification.
 ## Validate
 
 Specification validation helpers.
+
+<a id="loretex.config.validate.SpecValidationError"></a>
+
+### *exception* loretex.config.validate.SpecValidationError
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+Raised when a spec file fails validation.
 
 <a id="loretex.config.validate.validate_spec"></a>
 

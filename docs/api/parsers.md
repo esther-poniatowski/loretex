@@ -24,7 +24,8 @@ Convert a Markdown string to LaTeX.
 
 * **Parameters:**
   * **markdown_text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Raw Markdown source text.
-  * **anchor_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Heading level in Markdown to be mapped to section{}. Lower headings are mapped accordingly.
+  * **anchor_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Heading level in Markdown to be mapped to section{}. Lower headings are mapped
+    accordingly.
   * **options** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict) *,* *optional*) – Additional conversion options (e.g., callout environments, custom macros).
 * **Returns:**
   LaTeX-formatted output string.

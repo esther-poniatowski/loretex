@@ -112,17 +112,25 @@ Markdown link conversion rules.
 
 #### format_external(url, text)
 
+Render a link to a URL under a link text.
+
 <a id="loretex.conversion.config.LinkConfig.format_url_only"></a>
 
 #### format_url_only(url)
+
+Render a link whose text is its URL.
 
 <a id="loretex.conversion.config.LinkConfig.format_autolink"></a>
 
 #### format_autolink(url)
 
+Render a URL written between angle brackets.
+
 <a id="loretex.conversion.config.LinkConfig.format_internal"></a>
 
 #### format_internal(label)
+
+Render a reference to a label of the document.
 
 <a id="loretex.conversion.config.CrossReferenceConfig"></a>
 
@@ -174,9 +182,13 @@ Markdown citation conversion rules.
 
 #### format_citation(keys)
 
+Render one citation of several keys, joined by the separator.
+
 <a id="loretex.conversion.config.CitationConfig.format_citation_with_locator"></a>
 
 #### format_citation_with_locator(keys, locator)
+
+Render one citation of several keys with a locator, such as a page.
 
 <a id="loretex.conversion.config.FootnoteConfig"></a>
 
@@ -193,6 +205,8 @@ Markdown footnote conversion rules.
 <a id="loretex.conversion.config.FootnoteConfig.format_footnote"></a>
 
 #### format_footnote(text)
+
+Render the text of a footnote at the place of its reference.
 
 <a id="loretex.conversion.config.ImageConfig"></a>
 
@@ -233,6 +247,16 @@ Image conversion rules.
 <a id="loretex.conversion.config.ImageConfig.format_block"></a>
 
 #### format_block(source_path, width_px)
+
+Render an image, and warn if the paths are validated and the file does not exist.
+
+* **Parameters:**
+  * **source_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Path of the image, without the prefix and the suffix of the configuration.
+  * **width_px** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Width of the image, in pixels.
+* **Returns:**
+  LaTeX block that includes the image.
+* **Return type:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 <a id="loretex.conversion.config.ListConfig"></a>
 
@@ -280,9 +304,13 @@ Return whether a fenced language passes through without a wrapper.
 
 #### begin(language)
 
+Open the environment of a code block, with the options that the language fills.
+
 <a id="loretex.conversion.config.CodeBlockConfig.end"></a>
 
 #### end()
+
+Close the environment of a code block.
 
 <a id="loretex.conversion.config.HorizontalRuleConfig"></a>
 
@@ -299,6 +327,8 @@ Horizontal rule rendering rules.
 <a id="loretex.conversion.config.HorizontalRuleConfig.render"></a>
 
 #### render()
+
+Return the LaTeX command of a horizontal rule.
 
 <a id="loretex.conversion.config.CalloutConfig"></a>
 
@@ -328,9 +358,16 @@ Callout conversion rules.
 
 #### normalize_type(callout_type)
 
+Change the case of a callout type as the configuration requires.
+
 <a id="loretex.conversion.config.CalloutConfig.resolve_environment"></a>
 
 #### resolve_environment(callout_type)
+
+Resolve a callout type to its LaTeX environment.
+
+The map is read with the normalized type, then with the type as written. A type absent from
+the map takes the default template.
 
 <a id="loretex.conversion.config.TableConfig"></a>
 
@@ -388,6 +425,8 @@ Math conversion rules.
 
 #### format_block(content, label=None)
 
+Render a display equation, in a numbered environment if it has a label.
+
 <a id="loretex.conversion.config.LabelConfig"></a>
 
 ### *class* loretex.conversion.config.LabelConfig(auto_label_headings=False, label_template='\\\\label{{{label}}}', label_prefix='', label_separator='-')
@@ -436,9 +475,13 @@ Wiki-link conversion rules.
 
 #### format_link(label)
 
+Render a wiki link without an alias.
+
 <a id="loretex.conversion.config.WikiLinkConfig.format_alias"></a>
 
 #### format_alias(label, \_alias)
+
+Render a wiki link with an alias, which the template does not receive.
 
 <a id="loretex.conversion.config.Substitution"></a>
 
@@ -536,6 +579,15 @@ Aggregate configuration for Markdown-to-LaTeX conversion.
 
 #### *classmethod* from_dict(data)
 
+Build a configuration from a mapping of sections, where a missing key keeps its default.
+
+* **Parameters:**
+  **data** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*  *|* *None*) – Sections of the configuration, under the names of the attributes.
+* **Returns:**
+  Configuration with its values coerced.
+* **Return type:**
+  [ConversionConfig](#loretex.conversion.config.ConversionConfig)
+
 <a id="loretex.conversion.config.ConversionConfig.to_dict"></a>
 
 #### to_dict()
@@ -543,6 +595,8 @@ Aggregate configuration for Markdown-to-LaTeX conversion.
 <a id="loretex.conversion.config.ConversionConfig.with_overrides"></a>
 
 #### with_overrides(overrides)
+
+Return a configuration where the overrides replace the current values, key by key.
 
 <a id="loretex.conversion.config.has_anchor_override"></a>
 
@@ -911,6 +965,16 @@ Label normalization helpers.
 <a id="loretex.conversion.labels.slugify"></a>
 
 ### loretex.conversion.labels.slugify(text, separator='-')
+
+Normalize a text into a label.
+
+* **Parameters:**
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text to normalize, such as the title of a heading.
+  * **separator** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Character that replaces each run of non-alphanumeric characters.
+* **Returns:**
+  Text in lower case, without a separator at either end.
+* **Return type:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 <a id="module-loretex.conversion.nodes"></a>
 
@@ -1387,29 +1451,49 @@ Explicit registry for named AST transforms.
 
 #### register(name, transform, \*, overwrite=False)
 
+Store a transform under a name.
+
+* **Raises:**
+  [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If the name is registered and overwrite is false.
+
 <a id="loretex.conversion.registry.TransformRegistry.get"></a>
 
 #### get(name)
+
+Return the transform registered under a name.
+
+* **Raises:**
+  [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If the name is not registered.
 
 <a id="loretex.conversion.registry.TransformRegistry.list"></a>
 
 #### list()
 
+Return the registered names in alphabetical order.
+
 <a id="loretex.conversion.registry.TransformRegistry.resolve"></a>
 
 #### resolve(names)
+
+Return the transforms of several names, in the order of the names.
 
 <a id="loretex.conversion.registry.TransformRegistry.clear"></a>
 
 #### clear()
 
+Remove every registered transform.
+
 <a id="loretex.conversion.registry.TransformRegistry.snapshot"></a>
 
 #### snapshot()
 
+Return a shallow copy of the registered transforms.
+
 <a id="loretex.conversion.registry.TransformRegistry.restore"></a>
 
 #### restore(snapshot)
+
+Replace the registered transforms with those of a snapshot.
 
 <a id="loretex.conversion.registry.register_transform"></a>
 
