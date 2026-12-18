@@ -11,6 +11,7 @@ typer.testing.CliRunner:
     Utility for testing command-line interfaces built with Typer.
 """
 
+import click
 from typer.testing import CliRunner
 
 from loretex.cli import app
@@ -83,8 +84,10 @@ def test_cli_convert_file_help_lists_output_only():
     """
     result = runner.invoke(app, ["convert-file", "--help"])
     assert result.exit_code == 0
-    assert "--output" in result.stdout
-    assert "--out " not in result.stdout
+    # Under GitHub Actions, Typer styles its help, so the text is compared unstyled.
+    help_text = click.unstyle(result.stdout)
+    assert "--output" in help_text
+    assert "--out " not in help_text
 
 
 def test_cli_convert_file_refuses_to_overwrite_its_input(tmp_path):
