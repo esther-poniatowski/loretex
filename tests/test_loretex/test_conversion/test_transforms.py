@@ -10,6 +10,7 @@ from loretex.conversion import (
 
 def test_transform_pipeline_applied() -> None:
     """Apply a transform to prepend a notice paragraph."""
+
     def add_notice(doc: Document) -> Document:
         return Document(children=[Paragraph("NOTICE")] + doc.children)
 
@@ -20,6 +21,7 @@ def test_transform_pipeline_applied() -> None:
 
 def test_transform_registry_by_name() -> None:
     """Resolve registered transforms by name."""
+
     def add_notice(doc: Document) -> Document:
         return Document(children=[Paragraph("NOTICE")] + doc.children)
 

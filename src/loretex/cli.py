@@ -43,7 +43,9 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 USAGE_ERROR = 2
 """Exit status of a usage or spec error."""
 
-FORCE_HELP = "Overwrite an input of the conversion, such as the Markdown source, if an output names it."
+FORCE_HELP = (
+    "Overwrite an input of the conversion, such as the Markdown source, if an output names it."
+)
 
 
 def _fail(error: Exception, code: int) -> typer.Exit:
@@ -61,6 +63,7 @@ def main_callback(
     if version:
         typer.echo(__version__)
         raise typer.Exit()
+
 
 @app.command("info")
 def cli_info() -> None:
@@ -104,7 +107,7 @@ def convert(
 
     try:
         result = api_convert_spec(spec_path, force=force)
-    except (ValueError, yaml.YAMLError, FileNotFoundError) as error:   # a spec or config error
+    except (ValueError, yaml.YAMLError, FileNotFoundError) as error:  # a spec or config error
         raise _fail(error, USAGE_ERROR) from error
     except LoretexError as error:
         raise _fail(error, error.exit_code) from error
@@ -150,7 +153,7 @@ def convert_file(
         if not has_anchor_override(config_data):
             config = config.with_overrides({"headings": {"anchor_level": anchor_level}})
         latex_text = api_convert_file(input_path, output_path, config=config, force=force)
-    except (ValueError, yaml.YAMLError) as error:                     # a config error
+    except (ValueError, yaml.YAMLError) as error:  # a config error
         raise _fail(error, USAGE_ERROR) from error
     except LoretexError as error:
         raise _fail(error, error.exit_code) from error

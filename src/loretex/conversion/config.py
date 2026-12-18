@@ -81,9 +81,7 @@ class InlineConfig:
     code_command: str = "texttt"
     line_break_command: str = "newline"
     inline_math_template: str = "${content}$"
-    custom_markers: Mapping[str, str] = field(
-        default_factory=lambda: {"==": r"\textbf{{{text}}}"}
-    )
+    custom_markers: Mapping[str, str] = field(default_factory=lambda: {"==": r"\textbf{{{text}}}"})
     texttt_escape_map: Mapping[str, str] = field(
         default_factory=lambda: dict(DEFAULT_TEXTTT_ESCAPE_MAP)
     )
@@ -505,17 +503,15 @@ class ConversionConfig:
             italic_command=str(inline_data.get("italic_command", "textit")),
             code_command=str(inline_data.get("code_command", "texttt")),
             line_break_command=str(inline_data.get("line_break_command", "newline")),
-            inline_math_template=str(
-                inline_data.get("inline_math_template", "${content}$")
-            ),
+            inline_math_template=str(inline_data.get("inline_math_template", "${content}$")),
             custom_markers=_coerce_str_mapping(inline_data.get("custom_markers")),
-            texttt_escape_map=_coerce_str_mapping(
-                inline_data.get("texttt_escape_map")
-            )
+            texttt_escape_map=_coerce_str_mapping(inline_data.get("texttt_escape_map"))
             or dict(DEFAULT_TEXTTT_ESCAPE_MAP),
             character_normalization=tuple(
                 tuple(pair)
-                for pair in inline_data.get("character_normalization", DEFAULT_CHARACTER_NORMALIZATION)
+                for pair in inline_data.get(
+                    "character_normalization", DEFAULT_CHARACTER_NORMALIZATION
+                )
             ),
         )
 
@@ -523,28 +519,18 @@ class ConversionConfig:
             external_link_template=str(
                 links_data.get("external_link_template", r"\href{url}{text}")
             ),
-            url_only_template=str(
-                links_data.get("url_only_template", r"\url{url}")
-            ),
-            autolink_template=str(
-                links_data.get("autolink_template", r"\url{url}")
-            ),
-            internal_ref_template=str(
-                links_data.get("internal_ref_template", r"\ref{{{label}}}")
-            ),
+            url_only_template=str(links_data.get("url_only_template", r"\url{url}")),
+            autolink_template=str(links_data.get("autolink_template", r"\url{url}")),
+            internal_ref_template=str(links_data.get("internal_ref_template", r"\ref{{{label}}}")),
         )
 
         cross_references = CrossReferenceConfig(
             prefixes=_coerce_str_sequence(cross_references_data.get("prefixes")),
-            template=str(
-                cross_references_data.get("template", r"\ref{{{label}}}")
-            ),
+            template=str(cross_references_data.get("template", r"\ref{{{label}}}")),
         )
 
         citations = CitationConfig(
-            cite_template=str(
-                citations_data.get("cite_template", r"\cite{{{keys}}}")
-            ),
+            cite_template=str(citations_data.get("cite_template", r"\cite{{{keys}}}")),
             cite_with_locator_template=str(
                 citations_data.get(
                     "cite_with_locator_template",
@@ -556,9 +542,7 @@ class ConversionConfig:
         )
 
         footnotes = FootnoteConfig(
-            footnote_template=str(
-                footnotes_data.get("footnote_template", r"\footnote{{{text}}}")
-            ),
+            footnote_template=str(footnotes_data.get("footnote_template", r"\footnote{{{text}}}")),
         )
 
         images = ImageConfig(
@@ -577,9 +561,7 @@ class ConversionConfig:
         )
 
         lists = ListConfig(
-            unordered_environment=str(
-                lists_data.get("unordered_environment", "itemize")
-            ),
+            unordered_environment=str(lists_data.get("unordered_environment", "itemize")),
             ordered_environment=str(lists_data.get("ordered_environment", "enumerate")),
         )
 
@@ -628,36 +610,22 @@ class ConversionConfig:
             callouts=callouts,
             tables=tables,
             parsing=ParsingConfig(
-                strip_yaml_front_matter=bool(
-                    parsing_data.get("strip_yaml_front_matter", False)
-                )
+                strip_yaml_front_matter=bool(parsing_data.get("strip_yaml_front_matter", False))
             ),
             math=MathConfig(
                 block_style=str(math_data.get("block_style", "dollars")),
-                label_template=str(
-                    math_data.get("label_template", r"\label{{{label}}}")
-                ),
+                label_template=str(math_data.get("label_template", r"\label{{{label}}}")),
             ),
             labels=LabelConfig(
-                auto_label_headings=bool(
-                    labels_data.get("auto_label_headings", False)
-                ),
-                label_template=str(
-                    labels_data.get("label_template", r"\label{{{label}}}")
-                ),
+                auto_label_headings=bool(labels_data.get("auto_label_headings", False)),
+                label_template=str(labels_data.get("label_template", r"\label{{{label}}}")),
                 label_prefix=str(labels_data.get("label_prefix", "")),
                 label_separator=str(labels_data.get("label_separator", "-")),
             ),
             wiki_links=WikiLinkConfig(
-                link_template=str(
-                    wiki_links_data.get("link_template", r"\ref{{{label}}}")
-                ),
-                alias_template=str(
-                    wiki_links_data.get("alias_template", r"\ref{{{label}}}")
-                ),
-                label_separator=str(
-                    wiki_links_data.get("label_separator", "-")
-                ),
+                link_template=str(wiki_links_data.get("link_template", r"\ref{{{label}}}")),
+                alias_template=str(wiki_links_data.get("alias_template", r"\ref{{{label}}}")),
+                label_separator=str(wiki_links_data.get("label_separator", "-")),
             ),
             substitutions=_coerce_substitutions(data.get("substitutions")),
         )
@@ -716,9 +684,7 @@ class ConversionConfig:
             "code_blocks": {
                 "environment": self.code_blocks.environment,
                 "options_template": self.code_blocks.options_template,
-                "passthrough_languages": list(
-                    self.code_blocks.passthrough_languages
-                ),
+                "passthrough_languages": list(self.code_blocks.passthrough_languages),
             },
             "horizontal_rule": {
                 "template": self.horizontal_rule.template,
@@ -791,8 +757,6 @@ def _coerce_str_mapping(value: Any) -> dict[str, str]:
 def _coerce_str_sequence(value: Any) -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, (list, tuple)) or not all(
-        isinstance(item, str) for item in value
-    ):
+    if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
         raise TypeError("Expected a sequence of strings")
     return tuple(value)

@@ -3,6 +3,7 @@ Module: `loretex.utils.io`
 
 Utility functions for file and I/O operations.
 """
+
 from pathlib import Path
 
 import yaml

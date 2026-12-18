@@ -89,9 +89,7 @@ class MarkdownToLaTeXConverter:
             None,
         )
         first_heading = (
-            generator.render_inline(first_section.title)
-            if first_section is not None
-            else None
+            generator.render_inline(first_section.title) if first_section is not None else None
         )
         latex = ast.accept(generator)
         for substitution in config.substitutions:

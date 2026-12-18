@@ -10,11 +10,13 @@ loretex.cli:
 typer.testing.CliRunner:
     Utility for testing command-line interfaces built with Typer.
 """
+
 from typer.testing import CliRunner
 
 from loretex.cli import app
 
 runner = CliRunner()
+
 
 def test_cli_help():
     """

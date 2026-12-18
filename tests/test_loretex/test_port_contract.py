@@ -96,9 +96,7 @@ Body.
     assert second == first
     assert body_path.read_bytes() == first_body
     assert title_path.read_bytes() == first_title
-    assert title_path.read_text(encoding="utf-8") == (
-        "\\title{A \\textbf{structured} title}\n"
-    )
+    assert title_path.read_text(encoding="utf-8") == ("\\title{A \\textbf{structured} title}\n")
     assert "\\section{A" not in body
     assert "\\begin{abstract}" in body
     assert "\\end{abstract}\n\n\\input{figure/_figure}" in body

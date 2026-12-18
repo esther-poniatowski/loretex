@@ -12,8 +12,7 @@ from .nodes import Document
 class Transform(Protocol):
     """Callable transform that returns a new Document."""
 
-    def __call__(self, document: Document) -> Document:
-        ...
+    def __call__(self, document: Document) -> Document: ...
 
 
 def apply_transforms(document: Document, transforms: Iterable[Transform]) -> Document:

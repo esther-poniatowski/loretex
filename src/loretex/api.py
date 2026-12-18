@@ -29,7 +29,6 @@ from loretex.conversion.config import has_anchor_override
 from loretex.pipeline import AssemblyPlan, render_assembly
 from loretex.utils.io import load_yaml_spec
 
-
 # ---------------------------------------------------------------------------
 # String / file conversion (Fix 1: single authoritative path)
 # ---------------------------------------------------------------------------
@@ -226,9 +225,7 @@ def _write_outputs(planned: list[PlannedOutput]) -> None:
         for output in planned:
             output.path.parent.mkdir(parents=True, exist_ok=True)
             output_mode = (
-                stat.S_IMODE(output.path.stat().st_mode)
-                if output.path.exists()
-                else 0o644
+                stat.S_IMODE(output.path.stat().st_mode) if output.path.exists() else 0o644
             )
             with tempfile.NamedTemporaryFile(
                 mode="w",
@@ -276,13 +273,9 @@ def _build_template_vars(params: SpecParams) -> dict[str, str]:
         "callout_title_font": (
             f"\\renewcommand{{\\loretexcallouttitlefont}}{{{callout_title_font}}}"
         ),
-        "callout_body_font": (
-            f"\\renewcommand{{\\loretexcalloutbodyfont}}{{{callout_body_font}}}"
-        ),
+        "callout_body_font": (f"\\renewcommand{{\\loretexcalloutbodyfont}}{{{callout_body_font}}}"),
     }
-    template_vars.update(
-        {str(key): str(value) for key, value in params.template_vars.items()}
-    )
+    template_vars.update({str(key): str(value) for key, value in params.template_vars.items()})
     return template_vars
 
 

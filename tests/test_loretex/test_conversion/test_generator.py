@@ -249,10 +249,12 @@ class TestLaTeXGenerator:
         """Document with children joins with double newlines."""
         # Arrange
         generator = LaTeXGenerator(ConversionConfig())
-        doc = Document(children=[
-            Section(level=1, title="Title"),
-            Paragraph(content="Hello"),
-        ])
+        doc = Document(
+            children=[
+                Section(level=1, title="Title"),
+                Paragraph(content="Hello"),
+            ]
+        )
 
         # Act
         result = generator.visit_document(doc)
@@ -338,10 +340,13 @@ class TestLaTeXGenerator:
         """Unordered list produces itemize environment."""
         # Arrange
         generator = LaTeXGenerator(ConversionConfig())
-        lst = List(ordered=False, items=[
-            ListItem(content=[Paragraph(content="Item 1")]),
-            ListItem(content=[Paragraph(content="Item 2")]),
-        ])
+        lst = List(
+            ordered=False,
+            items=[
+                ListItem(content=[Paragraph(content="Item 1")]),
+                ListItem(content=[Paragraph(content="Item 2")]),
+            ],
+        )
 
         # Act
         result = generator.visit_list(lst)
@@ -356,9 +361,12 @@ class TestLaTeXGenerator:
         """Ordered list produces enumerate environment."""
         # Arrange
         generator = LaTeXGenerator(ConversionConfig())
-        lst = List(ordered=True, items=[
-            ListItem(content=[Paragraph(content="Step 1")]),
-        ])
+        lst = List(
+            ordered=True,
+            items=[
+                ListItem(content=[Paragraph(content="Step 1")]),
+            ],
+        )
 
         # Act
         result = generator.visit_list(lst)
@@ -396,9 +404,7 @@ class TestLaTeXGenerator:
         """List item with nested list."""
         # Arrange
         generator = LaTeXGenerator(ConversionConfig())
-        nested = List(ordered=False, items=[
-            ListItem(content=[Paragraph(content="Nested")])
-        ])
+        nested = List(ordered=False, items=[ListItem(content=[Paragraph(content="Nested")])])
         item = ListItem(content=[nested])
 
         # Act
@@ -475,6 +481,7 @@ class TestLaTeXGenerator:
 
     def test_custom_inline_transformer(self) -> None:
         """Generator accepts custom inline transformer."""
+
         # Arrange
         class CustomTransformer(InlineTransformer):
             def convert(self, text: str) -> str:

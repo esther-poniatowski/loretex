@@ -143,10 +143,7 @@ def test_image_tag_conversion() -> None:
 
     # Assert
     assert r"\begin{center}" in latex
-    assert (
-        r"\includegraphics[width=250\htmlpx]{../figures-pdfs/figures-svg/figure_1.pdf}"
-        in latex
-    )
+    assert r"\includegraphics[width=250\htmlpx]{../figures-pdfs/figures-svg/figure_1.pdf}" in latex
     assert r"\end{center}" in latex
 
 

@@ -32,9 +32,7 @@ from .nodes import (
 class MarkdownParser:
     """Parse Markdown text into an AST."""
 
-    _code_fence_pattern = re.compile(
-        r"^(?P<indent>[ \t]*)```(?P<lang>[A-Za-z0-9_-]+)?\s*$"
-    )
+    _code_fence_pattern = re.compile(r"^(?P<indent>[ \t]*)```(?P<lang>[A-Za-z0-9_-]+)?\s*$")
     _code_fence_end_pattern = re.compile(r"^[ \t]*```\s*$")
     _callout_header_pattern = re.compile(
         r"^(?P<indent>[ \t]*)> \[!(?P<type>[A-Za-z]+)\](?:\s+(?P<title>.*))?$"
@@ -175,7 +173,7 @@ class MarkdownParser:
                 i += 1
                 break
             if indent and normalized_line.startswith(indent):
-                content_lines.append(normalized_line[len(indent):])
+                content_lines.append(normalized_line[len(indent) :])
             else:
                 content_lines.append(normalized_line)
             i += 1
@@ -215,28 +213,37 @@ class MarkdownParser:
 
         if start_line.startswith("$$") and start_line.endswith("$$") and len(start_line) > 4:
             content = start_line[2:-2].strip()
-            return MathBlock(
-                content=content,
-                paragraph_break_before=paragraph_break_before,
-                paragraph_break_after=start_idx + 1 < len(lines)
-                and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-            ), 1
+            return (
+                MathBlock(
+                    content=content,
+                    paragraph_break_before=paragraph_break_before,
+                    paragraph_break_after=start_idx + 1 < len(lines)
+                    and self._is_blank(self._normalized_line(lines[start_idx + 1])),
+                ),
+                1,
+            )
 
         if start_line.startswith("\\[") and start_line.endswith("\\]") and len(start_line) > 4:
             content = start_line[2:-2].strip()
-            return MathBlock(
-                content=content,
+            return (
+                MathBlock(
+                    content=content,
+                    paragraph_break_before=paragraph_break_before,
+                    paragraph_break_after=start_idx + 1 < len(lines)
+                    and self._is_blank(self._normalized_line(lines[start_idx + 1])),
+                ),
+                1,
+            )
+
+        return (
+            MathBlock(
+                content=start_line,
                 paragraph_break_before=paragraph_break_before,
                 paragraph_break_after=start_idx + 1 < len(lines)
                 and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-            ), 1
-
-        return MathBlock(
-            content=start_line,
-            paragraph_break_before=paragraph_break_before,
-            paragraph_break_after=start_idx + 1 < len(lines)
-            and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-        ), 1
+            ),
+            1,
+        )
 
     def _parse_callout(self, lines: list[str], start_idx: int) -> tuple[Callout, int]:
         """Parse callout block."""

@@ -213,18 +213,14 @@ class LaTeXGenerator(NodeVisitor):
                 f"\\begin{{{self._config.tables.environment}}}{{{col_spec}}}\n"
                 f"\\hline\n"
                 f"{header_cells} \\\\\n"
-                f"\\hline\n"
-                + "\n".join(body_lines)
-                + "\n"
+                f"\\hline\n" + "\n".join(body_lines) + "\n"
                 "\\hline\n"
                 f"\\end{{{self._config.tables.environment}}}"
             )
 
         return (
             f"\\begin{{{self._config.tables.environment}}}{{{col_spec}}}\n"
-            f"{header_cells} \\\\\n"
-            + "\n".join(body_lines)
-            + "\n"
+            f"{header_cells} \\\\\n" + "\n".join(body_lines) + "\n"
             f"\\end{{{self._config.tables.environment}}}"
         )
 
@@ -251,5 +247,5 @@ def _parse_cell_span(cell: str) -> tuple[str, int, int]:
                 col_span = int(value)
             if key == "row":
                 row_span = int(value)
-        cell = cell[:match.start()].rstrip()
+        cell = cell[: match.start()].rstrip()
     return cell, col_span, row_span

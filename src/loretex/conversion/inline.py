@@ -20,12 +20,8 @@ class InlineTransformer:
     _link_pattern = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
     _autolink_pattern = re.compile(r"<(https?://[^>]+)>")
     _bold_pattern = re.compile(r"\*\*([^*\n]+)\*\*")
-    _italic_star_pattern = re.compile(
-        r"(?<![A-Za-z0-9*])\*([^*\n]+)\*(?![A-Za-z0-9*])"
-    )
-    _italic_underscore_pattern = re.compile(
-        r"(?<![A-Za-z0-9_])_([^_\n]+)_(?![A-Za-z0-9_])"
-    )
+    _italic_star_pattern = re.compile(r"(?<![A-Za-z0-9*])\*([^*\n]+)\*(?![A-Za-z0-9*])")
+    _italic_underscore_pattern = re.compile(r"(?<![A-Za-z0-9_])_([^_\n]+)_(?![A-Za-z0-9_])")
     _image_pattern = re.compile(r"<img src=\"([^\"]+)\.svg\" width=\"(\d+)\"[^>]*>")
 
     def __init__(
@@ -35,9 +31,7 @@ class InlineTransformer:
     ) -> None:
         self._config = config or ConversionConfig()
         self._footnotes_map = footnotes_map or {}
-        prefixes = "|".join(
-            re.escape(prefix) for prefix in self._config.cross_references.prefixes
-        )
+        prefixes = "|".join(re.escape(prefix) for prefix in self._config.cross_references.prefixes)
         self._cross_reference_pattern = (
             re.compile(rf"(?<![A-Za-z0-9_@])@((?:{prefixes}):[A-Za-z0-9:_-]+)")
             if prefixes
@@ -60,7 +54,7 @@ class InlineTransformer:
         fragments: list[str] = []
         last_idx = 0
         for match in self._inline_code_pattern.finditer(text):
-            fragments.append(self._convert_non_code(text[last_idx:match.start()]))
+            fragments.append(self._convert_non_code(text[last_idx : match.start()]))
             fragments.append(self._format_inline_code(match.group(1)))
             last_idx = match.end()
         fragments.append(self._convert_non_code(text[last_idx:]))
@@ -73,9 +67,7 @@ class InlineTransformer:
         text = re.sub(r"<br\s*/?>", lambda _match: f"{line_break} ", text)
         text = self._apply_custom_markers(text)
         text = self._image_pattern.sub(
-            lambda match: self._config.images.format_block(
-                match.group(1), int(match.group(2))
-            ),
+            lambda match: self._config.images.format_block(match.group(1), int(match.group(2))),
             text,
         )
         text = self._citation_pattern.sub(
@@ -256,9 +248,7 @@ class InlineTransformer:
         for key, locator_value in entries:
             if locator_value:
                 rendered.append(
-                    self._config.citations.format_citation_with_locator(
-                        [key], locator_value
-                    )
+                    self._config.citations.format_citation_with_locator([key], locator_value)
                 )
             else:
                 rendered.append(self._config.citations.format_citation([key]))
