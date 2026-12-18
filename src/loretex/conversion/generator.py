@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Sequence
 
 from .config import ConversionConfig
 from .inline import InlineTransformer
@@ -71,7 +72,7 @@ class LaTeXGenerator(NodeVisitor):
 
     @staticmethod
     def _join_blocks(
-        blocks: list[tuple[str, Node | None]],
+        blocks: Sequence[tuple[str, Node | None]],
         default_separator: str = "\n\n",
     ) -> str:
         """Join rendered blocks while preserving display-math paragraph boundaries."""
@@ -225,6 +226,7 @@ class LaTeXGenerator(NodeVisitor):
         )
 
     def _make_label(self, title: str) -> str:
+        """Derive the label of a heading from its title, with the configured prefix."""
         normalized = slugify(title, self._config.labels.label_separator)
         prefix = self._config.labels.label_prefix
         if prefix:
@@ -233,6 +235,13 @@ class LaTeXGenerator(NodeVisitor):
 
 
 def _parse_cell_span(cell: str) -> tuple[str, int, int]:
+    """Read the spans that end a table cell, such as `{col=2, row=3}`.
+
+    Returns
+    -------
+    tuple[str, int, int]
+        Text of the cell without its spans, then its numbers of columns and of rows.
+    """
     match = re.search(r"\{([^{}]+)\}\s*$", cell)
     col_span = 1
     row_span = 1

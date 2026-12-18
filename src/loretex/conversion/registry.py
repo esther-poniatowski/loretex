@@ -8,6 +8,7 @@ Use :func:`clear_transforms` (or :func:`snapshot_transforms` /
 
 from __future__ import annotations
 
+import builtins
 from typing import Iterable
 
 from .transforms import Transform
@@ -20,29 +21,49 @@ class TransformRegistry:
         self._transforms = dict(transforms or {})
 
     def register(self, name: str, transform: Transform, *, overwrite: bool = False) -> None:
+        """Store a transform under a name.
+
+        Raises
+        ------
+        KeyError
+            If the name is registered and `overwrite` is false.
+        """
         if name in self._transforms and not overwrite:
             raise KeyError(f"Transform '{name}' is already registered.")
         self._transforms[name] = transform
 
     def get(self, name: str) -> Transform:
+        """Return the transform registered under a name.
+
+        Raises
+        ------
+        KeyError
+            If the name is not registered.
+        """
         try:
             return self._transforms[name]
         except KeyError as exc:
             raise KeyError(f"Unknown transform '{name}'.") from exc
 
     def list(self) -> list[str]:
+        """Return the registered names in alphabetical order."""
         return sorted(self._transforms.keys())
 
-    def resolve(self, names: Iterable[str]) -> list[Transform]:
+    # In the class, `list` names the method above.
+    def resolve(self, names: Iterable[str]) -> builtins.list[Transform]:
+        """Return the transforms of several names, in the order of the names."""
         return [self.get(name) for name in names]
 
     def clear(self) -> None:
+        """Remove every registered transform."""
         self._transforms.clear()
 
     def snapshot(self) -> dict[str, Transform]:
+        """Return a shallow copy of the registered transforms."""
         return dict(self._transforms)
 
     def restore(self, snapshot: dict[str, Transform]) -> None:
+        """Replace the registered transforms with those of a snapshot."""
         self._transforms.clear()
         self._transforms.update(snapshot)
 

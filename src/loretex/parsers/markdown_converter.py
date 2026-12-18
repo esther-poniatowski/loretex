@@ -11,15 +11,16 @@ implementation.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Dict
+from typing import Any, Dict
 
+from loretex.api import convert_string
 from loretex.conversion.config import has_anchor_override
 
 
 def convert_markdown_to_latex(
     markdown_text: str,
     anchor_level: int = 1,
-    options: Dict | None = None,
+    options: Dict[str, Any] | None = None,
 ) -> str:
     """
     Convert a Markdown string to LaTeX.
@@ -29,7 +30,8 @@ def convert_markdown_to_latex(
     markdown_text : str
         Raw Markdown source text.
     anchor_level : int
-        Heading level in Markdown to be mapped to \\section{}. Lower headings are mapped accordingly.
+        Heading level in Markdown to be mapped to \\section{}. Lower headings are mapped
+        accordingly.
     options : dict, optional
         Additional conversion options (e.g., callout environments, custom macros).
 
@@ -38,16 +40,16 @@ def convert_markdown_to_latex(
     str
         LaTeX-formatted output string.
     """
-    from loretex.api import convert_string  # deferred to avoid circular import
 
     conversion_data = _extract_conversion_options(options)
-    overrides: dict | None = None
+    overrides: dict[str, object] | None = None
     if anchor_level is not None and not has_anchor_override(conversion_data):
         overrides = {"headings": {"anchor_level": anchor_level}}
     return convert_string(markdown_text, config=conversion_data, overrides=overrides)
 
 
-def _extract_conversion_options(options: Dict | None) -> Mapping[str, object]:
+def _extract_conversion_options(options: Dict[str, Any] | None) -> Mapping[str, object]:
+    """Return the section `conversion` or `rules` of the options, else the options themselves."""
     if isinstance(options, Mapping):
         if "conversion" in options:
             return options.get("conversion") or {}

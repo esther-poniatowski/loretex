@@ -11,7 +11,7 @@ from .generator import LaTeXGenerator
 from .inline import InlineTransformer
 from .nodes import Section
 from .parser import MarkdownParser
-from .registry import TransformRegistry, get_default_registry, resolve_transforms
+from .registry import TransformRegistry, get_default_registry
 from .transforms import Transform, apply_transforms
 
 
@@ -113,6 +113,7 @@ def convert_string(
 
 
 def _strip_yaml_front_matter(source: str) -> str:
+    """Remove the YAML front matter that opens a source, if it is closed."""
     lines = source.splitlines()
     if not lines:
         return source
@@ -125,6 +126,13 @@ def _strip_yaml_front_matter(source: str) -> str:
 
 
 def _extract_footnotes(source: str) -> tuple[str, dict[str, str]]:
+    """Separate the definitions of the footnotes from the rest of a source.
+
+    Returns
+    -------
+    tuple[str, dict[str, str]]
+        Source without the definitions, then the text of each footnote by its key.
+    """
     lines = source.splitlines()
     if not lines:
         return source, {}

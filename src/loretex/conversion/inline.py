@@ -130,6 +130,13 @@ class InlineTransformer:
         return normalized
 
     def _extract_inline_math(self, text: str) -> tuple[str, dict[str, str]]:
+        """Replace each inline equation with a placeholder, so that no other rule changes it.
+
+        Returns
+        -------
+        tuple[str, dict[str, str]]
+            Text with the placeholders, then the rendered equation of each placeholder.
+        """
         placeholders: dict[str, str] = {}
         counter = 0
 
@@ -151,6 +158,7 @@ class InlineTransformer:
         return text, placeholders
 
     def _restore_inline_math(self, text: str, placeholders: dict[str, str]) -> str:
+        """Put the rendered equations back in place of their placeholders."""
         if not placeholders:
             return text
         restored = text
@@ -159,6 +167,7 @@ class InlineTransformer:
         return restored
 
     def _format_inline_math(self, content: str) -> str:
+        """Render an equation in the template, or after it if it holds no placeholder."""
         template = self._config.inline.inline_math_template
         if "{content}" in template:
             return template.format(content=content)
@@ -167,6 +176,7 @@ class InlineTransformer:
         return f"{template}{content}"
 
     def _apply_custom_markers(self, text: str) -> str:
+        """Render the text between each pair of configured markers, the longest markers first."""
         if not self._config.inline.custom_markers:
             return text
         markers = sorted(
@@ -179,19 +189,22 @@ class InlineTransformer:
             if not marker:
                 continue
             pattern = re.compile(rf"{re.escape(marker)}([^\n]+?){re.escape(marker)}")
-            rendered = pattern.sub(
-                lambda match: self._format_custom_marker(template, match.group(1)),
-                rendered,
-            )
+
+            def render(match: re.Match[str], template: str = template) -> str:
+                return self._format_custom_marker(template, match.group(1))
+
+            rendered = pattern.sub(render, rendered)
         return rendered
 
     def _format_custom_marker(self, template: str, text: str) -> str:
+        """Render a marked text in a template, or as the argument of a command."""
         if "{text}" in template or "{content}" in template:
             return template.format(text=text, content=text)
         command = self._ensure_command(template)
         return f"{command}{{{text}}}"
 
     def _format_link(self, text: str, url: str) -> str:
+        """Render a Markdown link, where a URL that starts with `#` refers to a heading."""
         if url.startswith("#"):
             label = slugify(url.lstrip("#"), self._config.labels.label_separator)
             prefix = self._config.labels.label_prefix
@@ -207,6 +220,7 @@ class InlineTransformer:
         return self._config.links.format_autolink(url)
 
     def _convert_link_text(self, text: str) -> str:
+        """Render the emphasis and the special characters of a link text."""
         bold_command = self._ensure_command(self._config.inline.bold_command)
         italic_command = self._ensure_command(self._config.inline.italic_command)
         text = self._bold_pattern.sub(
@@ -224,6 +238,10 @@ class InlineTransformer:
         return self._normalize_characters(text)
 
     def _format_citation(self, raw: str) -> str:
+        """Render the keys of a citation, separated by semicolons, with their locators.
+
+        Citations without any locator are grouped in one command. Otherwise each key has its own.
+        """
         entries: list[tuple[str, str | None]] = []
         for part in raw.split(";"):
             part = part.strip()
@@ -255,12 +273,14 @@ class InlineTransformer:
         return self._config.citations.multi_cite_separator.join(rendered)
 
     def _format_footnote_ref(self, key: str) -> str:
+        """Render the footnote of a key in place, and keep a reference without a definition."""
         footnote = self._footnotes_map.get(key)
         if footnote is None:
             return f"[^{key}]"
         return self._config.footnotes.format_footnote(footnote)
 
     def _format_wiki_link(self, raw: str) -> str:
+        """Render a wiki link, whose target may be followed by `|` and an alias."""
         if "|" in raw:
             target, alias = [part.strip() for part in raw.split("|", 1)]
             label = self._make_wiki_label(target)
@@ -269,10 +289,12 @@ class InlineTransformer:
         return self._config.wiki_links.format_link(label)
 
     def _make_wiki_label(self, text: str) -> str:
+        """Derive the label of the target of a wiki link."""
         return slugify(text, self._config.wiki_links.label_separator)
 
     @staticmethod
     def _ensure_command(command: str) -> str:
+        """Return a LaTeX command with its leading backslash."""
         command = command.strip()
         if command.startswith("\\"):
             return command

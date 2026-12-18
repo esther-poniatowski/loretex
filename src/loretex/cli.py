@@ -60,6 +60,7 @@ def main_callback(
         False, "--version", "-v", help="Show the package version and exit."
     )
 ) -> None:
+    """Convert Markdown documents to LaTeX."""
     if version:
         typer.echo(__version__)
         raise typer.Exit()

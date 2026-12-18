@@ -5,11 +5,12 @@ Utility functions for file and I/O operations.
 """
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 
-def load_yaml_spec(path: str | Path) -> dict:
+def load_yaml_spec(path: str | Path) -> dict[str, Any]:
     """
     Load and formats YAML specification file as a dictionary.
 
@@ -23,10 +24,11 @@ def load_yaml_spec(path: str | Path) -> dict:
         Contents of the YAML file as a dictionary.
     """
     with open(Path(path), "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        spec: dict[str, Any] = yaml.safe_load(f)
+    return spec
 
 
-def ensure_output_dir(path: Path):
+def ensure_output_dir(path: Path) -> None:
     """
     Ensure that the specified output directory exists, creating it if necessary.
 

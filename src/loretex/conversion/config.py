@@ -36,6 +36,24 @@ def _ensure_known_keys(
     context: str,
     aliases: Mapping[str, str] | None = None,
 ) -> None:
+    """Reject the keys of a section that are neither allowed nor aliases of allowed keys.
+
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Section of the configuration.
+    allowed : set[str]
+        Keys that the section admits.
+    context : str
+        Name of the section, quoted in the error.
+    aliases : Mapping[str, str] | None
+        Other accepted names, as the keys of the mapping.
+
+    Raises
+    ------
+    ValueError
+        If the section holds an unknown key.
+    """
     alias_keys = set((aliases or {}).keys())
     unknown = sorted(key for key in data if key not in allowed and key not in alias_keys)
     if unknown:
@@ -43,6 +61,10 @@ def _ensure_known_keys(
 
 
 def _normalize_link_template(template: str) -> str:
+    """Brace the placeholders of a template that writes them with single braces.
+
+    The rendered value then stands in a LaTeX group: `{url}` becomes `{{{url}}}`.
+    """
     if "{url}" in template and "{{{url}}}" not in template:
         template = template.replace("{url}", "{{{url}}}")
     if "{text}" in template and "{{{text}}}" not in template:
@@ -66,9 +88,7 @@ class HeadingConfig:
 
     def resolve_command(self, markdown_level: int) -> str:
         """Resolve Markdown heading level to a LaTeX command."""
-        relative_level = markdown_level - self.anchor_level + 1
-        if relative_level < 1:
-            relative_level = 1
+        relative_level = max(markdown_level - self.anchor_level + 1, 1)
         return self.commands.get(relative_level, self.fallback_command)
 
 
@@ -98,18 +118,22 @@ class LinkConfig:
     internal_ref_template: str = r"\ref{{{label}}}"
 
     def format_external(self, url: str, text: str) -> str:
+        """Render a link to a URL under a link text."""
         template = _normalize_link_template(self.external_link_template)
         return template.format(url=url, text=text)
 
     def format_url_only(self, url: str) -> str:
+        """Render a link whose text is its URL."""
         template = _normalize_link_template(self.url_only_template)
         return template.format(url=url)
 
     def format_autolink(self, url: str) -> str:
+        """Render a URL written between angle brackets."""
         template = _normalize_link_template(self.autolink_template)
         return template.format(url=url)
 
     def format_internal(self, label: str) -> str:
+        """Render a reference to a label of the document."""
         template = _normalize_link_template(self.internal_ref_template)
         return template.format(label=label)
 
@@ -137,11 +161,13 @@ class CitationConfig:
     multi_cite_separator: str = " "
 
     def format_citation(self, keys: list[str]) -> str:
+        """Render one citation of several keys, joined by the separator."""
         template = _normalize_link_template(self.cite_template)
         joined = self.separator.join(keys)
         return template.format(keys=joined)
 
     def format_citation_with_locator(self, keys: list[str], locator: str) -> str:
+        """Render one citation of several keys with a locator, such as a page."""
         template = _normalize_link_template(self.cite_with_locator_template)
         joined = self.separator.join(keys)
         return template.format(keys=joined, locator=locator)
@@ -154,6 +180,7 @@ class FootnoteConfig:
     footnote_template: str = r"\footnote{{{text}}}"
 
     def format_footnote(self, text: str) -> str:
+        """Render the text of a footnote at the place of its reference."""
         template = _normalize_link_template(self.footnote_template)
         return template.format(text=text)
 
@@ -171,6 +198,20 @@ class ImageConfig:
     validate_paths: bool = False
 
     def format_block(self, source_path: str, width_px: int) -> str:
+        """Render an image, and warn if the paths are validated and the file does not exist.
+
+        Parameters
+        ----------
+        source_path : str
+            Path of the image, without the prefix and the suffix of the configuration.
+        width_px : int
+            Width of the image, in pixels.
+
+        Returns
+        -------
+        str
+            LaTeX block that includes the image.
+        """
         include_command = self.include_command
         if not include_command.startswith("\\"):
             include_command = f"\\{include_command}"
@@ -217,6 +258,7 @@ class CodeBlockConfig:
         return language.casefold() in selected
 
     def begin(self, language: str | None) -> str:
+        """Open the environment of a code block, with the options that the language fills."""
         if not self.options_template:
             return f"\\begin{{{self.environment}}}"
         options = self.options_template.format(language=language or "")
@@ -225,6 +267,7 @@ class CodeBlockConfig:
         return f"\\begin{{{self.environment}}}[{options}]"
 
     def end(self) -> str:
+        """Close the environment of a code block."""
         return f"\\end{{{self.environment}}}"
 
 
@@ -235,6 +278,7 @@ class HorizontalRuleConfig:
     template: str = r"\hrule"
 
     def render(self) -> str:
+        """Return the LaTeX command of a horizontal rule."""
         return self.template
 
 
@@ -248,6 +292,7 @@ class CalloutConfig:
     type_normalization: str = "lower"
 
     def normalize_type(self, callout_type: str) -> str:
+        """Change the case of a callout type as the configuration requires."""
         if self.type_normalization == "lower":
             return callout_type.lower()
         if self.type_normalization == "upper":
@@ -255,6 +300,11 @@ class CalloutConfig:
         return callout_type
 
     def resolve_environment(self, callout_type: str) -> str:
+        """Resolve a callout type to its LaTeX environment.
+
+        The map is read with the normalized type, then with the type as written. A type absent from
+        the map takes the default template.
+        """
         normalized = self.normalize_type(callout_type)
         if normalized in self.environment_map:
             return self.environment_map[normalized]
@@ -288,6 +338,7 @@ class MathConfig:
     label_template: str = r"\label{{{label}}}"
 
     def format_block(self, content: str, label: str | None = None) -> str:
+        """Render a display equation, in a numbered environment if it has a label."""
         if label is not None:
             rendered_label = self.label_template.format(label=label)
             return f"\\begin{{equation}}{rendered_label}\n{content}\n\\end{{equation}}"
@@ -315,10 +366,12 @@ class WikiLinkConfig:
     label_separator: str = "-"
 
     def format_link(self, label: str) -> str:
+        """Render a wiki link without an alias."""
         template = _normalize_link_template(self.link_template)
         return template.format(label=label)
 
     def format_alias(self, label: str, _alias: str) -> str:
+        """Render a wiki link with an alias, which the template does not receive."""
         template = _normalize_link_template(self.alias_template)
         return template.format(label=label)
 
@@ -385,6 +438,18 @@ class ConversionConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> "ConversionConfig":
+        """Build a configuration from a mapping of sections, where a missing key keeps its default.
+
+        Parameters
+        ----------
+        data : Mapping[str, Any] | None
+            Sections of the configuration, under the names of the attributes.
+
+        Returns
+        -------
+        ConversionConfig
+            Configuration with its values coerced.
+        """
         if not data:
             return cls()
         if not isinstance(data, Mapping):
@@ -726,6 +791,7 @@ class ConversionConfig:
         }
 
     def with_overrides(self, overrides: Mapping[str, Any] | None) -> "ConversionConfig":
+        """Return a configuration where the overrides replace the current values, key by key."""
         if not overrides:
             return self
         merged = _deep_merge(self.to_dict(), overrides)
@@ -739,6 +805,7 @@ def has_anchor_override(data: Mapping[str, Any]) -> bool:
 
 
 def _coerce_int_mapping(value: Any) -> dict[int, str]:
+    """Read the LaTeX commands by heading level, or the default ones if none is given."""
     if not value:
         return dict(DEFAULT_SECTION_COMMANDS)
     if not isinstance(value, Mapping):
@@ -747,6 +814,7 @@ def _coerce_int_mapping(value: Any) -> dict[int, str]:
 
 
 def _coerce_str_mapping(value: Any) -> dict[str, str]:
+    """Read a mapping of environments, with its keys and values as strings."""
     if not value:
         return {}
     if not isinstance(value, Mapping):
@@ -755,6 +823,7 @@ def _coerce_str_mapping(value: Any) -> dict[str, str]:
 
 
 def _coerce_str_sequence(value: Any) -> tuple[str, ...]:
+    """Read a sequence of strings as a tuple, and reject any other value."""
     if value is None:
         return ()
     if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):

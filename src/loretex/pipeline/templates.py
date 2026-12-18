@@ -17,6 +17,7 @@ class TemplateContext:
     values: Mapping[str, str]
 
     def as_mapping(self) -> Mapping[str, str]:
+        """Return the value of each placeholder, where a value named `content` takes precedence."""
         merged = {"content": self.content}
         merged.update(self.values)
         return merged

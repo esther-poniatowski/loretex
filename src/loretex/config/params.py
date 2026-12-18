@@ -195,7 +195,8 @@ class SpecParams:
     callout_body_font : str | None
         LaTeX font command for callout body text (e.g. "\\sffamily").
     document_font : str | None
-        LaTeX command to set the default document font (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
+        LaTeX command to set the default document font
+        (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
     """
 
     output_dir: Path
@@ -328,18 +329,24 @@ class SpecParams:
 
 
 def _resolve_spec_path(path: Path, base_dir: Path | None) -> Path:
+    """Resolve a relative path of a spec against the folder of the spec, if it is known."""
     if path.is_absolute() or base_dir is None:
         return path
     return (base_dir / path).resolve()
 
 
 def _resolve_output_path(path: Path, output_dir: Path) -> Path:
+    """Place a relative path in the output folder, and keep an absolute path."""
     if path.is_absolute():
         return path
     return output_dir / path
 
 
 def _default_output_relpath(source_ref: Path) -> Path:
+    """Derive the output path of a chapter without a declared output.
+
+    A relative source keeps its folders. An absolute source keeps its file name only.
+    """
     if source_ref.is_absolute():
         return Path(source_ref.name).with_suffix(".tex")
     return source_ref.with_suffix(".tex")

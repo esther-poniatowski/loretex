@@ -16,6 +16,7 @@ The command line follows the workspace
   before any file is written.
 
 ### Changed
+- `loretex --help` states the purpose of the command.
 - `loretex convert-file` names its output file `--output` (short form `-o`), the name that the
   conventions reserve for one output file. The former name `--out` is no longer accepted.
 - An absent `--spec`, `--config` or input file, an invalid spec and an invalid conversion config

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
-from typing import Iterable, Mapping
+from typing import Any, Iterable, Mapping
 
 from loretex.config.params import (
     DEFAULT_CALLOUT_BODY_FONT,
@@ -24,6 +24,7 @@ from loretex.conversion import (
     ConversionError,
     MarkdownToLaTeXConverter,
     OverwriteError,
+    Transform,
 )
 from loretex.conversion.config import has_anchor_override
 from loretex.pipeline import AssemblyPlan, render_assembly
@@ -38,7 +39,7 @@ def convert_string(
     source: str,
     config: ConversionConfig | Mapping[str, object] | None = None,
     overrides: Mapping[str, object] | None = None,
-    transforms: list | None = None,
+    transforms: list[Transform] | None = None,
 ) -> str:
     """
     Convert a Markdown string to LaTeX.
@@ -79,7 +80,7 @@ def convert_file(
     output_path: Path | None = None,
     config: ConversionConfig | Mapping[str, object] | None = None,
     overrides: Mapping[str, object] | None = None,
-    transforms: list | None = None,
+    transforms: list[Transform] | None = None,
     *,
     force: bool = False,
 ) -> str:
@@ -129,7 +130,7 @@ class PlannedOutput:
     text: str
 
 
-def convert_spec(spec_input: Path | dict, *, force: bool = False) -> SpecResult:
+def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> SpecResult:
     """
     Convert chapters from a YAML specification file (or pre-loaded dict).
 
@@ -284,6 +285,22 @@ def _plan_main(
     chapter_outputs: list[Path],
     planned: list[PlannedOutput],
 ) -> Path | None:
+    """Plan the assembled main file from the chapters, if the spec names a template.
+
+    Parameters
+    ----------
+    params : SpecParams
+        Parameters of the batch conversion.
+    chapter_outputs : list[Path]
+        Paths of the chapter files, in the order of the document.
+    planned : list[PlannedOutput]
+        Outputs of the run, to which the rendered main file is appended.
+
+    Returns
+    -------
+    Path | None
+        Path of the main file, or ``None`` without a template.
+    """
     if params.template_path is None:
         return None
     main_output = params.main_output or (params.output_dir / "main.tex")
@@ -307,6 +324,7 @@ def _plan_main(
 def _coerce_config(
     config: ConversionConfig | Mapping[str, object] | None,
 ) -> ConversionConfig:
+    """Return the conversion configuration that an instance, a mapping or ``None`` describes."""
     if config is None:
         return ConversionConfig()
     if isinstance(config, ConversionConfig):
@@ -314,7 +332,8 @@ def _coerce_config(
     return ConversionConfig.from_dict(config)
 
 
-def _apply_anchor_override(overrides: Mapping[str, object], anchor_level: int) -> dict:
+def _apply_anchor_override(overrides: Mapping[str, object], anchor_level: int) -> dict[str, object]:
+    """Return the overrides with the anchor level added, unless they already set one."""
     updated = dict(overrides)
     headings = updated.get("headings")
     if isinstance(headings, Mapping):
