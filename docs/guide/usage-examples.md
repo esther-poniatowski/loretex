@@ -120,8 +120,7 @@ conversion:
       warning: warningbox
 ```
 
-Ensure `loretex-callouts.sty` and its `icons/` folder are available to LaTeX at
-compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
+Ensure `loretex-callouts.sty` and its `icons/` folder are available to LaTeX at compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
 
 ## 7. Headings & Labels
 

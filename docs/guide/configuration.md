@@ -2,13 +2,9 @@
 
 ## Overview
 
-Loretex reads conversion rules from the `conversion` block of a YAML spec file.
-Defaults are defined in the Python dataclass `ConversionConfig`
-(`src/loretex/conversion/config.py`). Spec-level values override those defaults.
+Loretex reads conversion rules from the `conversion` block of a YAML spec file. Defaults are defined in the Python dataclass `ConversionConfig` (`src/loretex/conversion/config.py`). Spec-level values override those defaults.
 
-The `conversion` block contains 17 sub-sections, each controlling one aspect of the
-Markdown-to-LaTeX pipeline. All sub-sections and keys are optional; omitted keys
-fall back to built-in defaults.
+The `conversion` block contains 17 sub-sections, each controlling one aspect of the Markdown-to-LaTeX pipeline. All sub-sections and keys are optional; omitted keys fall back to built-in defaults.
 
 ```yaml
 conversion:
@@ -34,8 +30,7 @@ Controls how Markdown heading levels map to LaTeX section commands.
 | `environments` | `map[str, str]` | `{}` | Heading text mapped to a LaTeX environment name. |
 | `emit_first` | `bool` | `true` | Whether the first heading appears in the body output. |
 
-A heading at `anchor_level` receives relative level 1 and maps to `commands[1]`
-(default `\section{}`). Each deeper level increments the relative level.
+A heading at `anchor_level` receives relative level 1 and maps to `commands[1]` (default `\section{}`). Each deeper level increments the relative level.
 
 ```yaml
 conversion:
@@ -51,16 +46,13 @@ conversion:
     emit_first: false
 ```
 
-A mapped heading opens its environment without emitting a section command. The
-environment closes before the next heading, before a passthrough code block, or at
-the end of the document.
+A mapped heading opens its environment without emitting a section command. The environment closes before the next heading, before a passthrough code block, or at the end of the document.
 
 ---
 
 ## `inline`
 
-Controls inline formatting: bold, italic, code, line breaks, math, custom markers,
-and character handling.
+Controls inline formatting: bold, italic, code, line breaks, math, custom markers, and character handling.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -88,8 +80,7 @@ Default `texttt_escape_map` entries:
 | `~` | `\textasciitilde{}` |
 | `^` | `\textasciicircum{}` |
 
-Default `character_normalization` entries normalize typographic Unicode characters
-(right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
+Default `character_normalization` entries normalize typographic Unicode characters (right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
 
 ```yaml
 conversion:
@@ -126,9 +117,7 @@ conversion:
 
 ## `cross_references`
 
-Direct target tokens can produce LaTeX cross-references when their prefixes are
-declared. The full target, including its prefix, fills the template field
-`{label}`.
+Direct target tokens can produce LaTeX cross-references when their prefixes are declared. The full target, including its prefix, fills the template field `{label}`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -260,8 +249,7 @@ conversion:
 
 ## `callouts`
 
-Controls conversion of Markdown blockquote callouts (`> [!type]`) to LaTeX
-environments.
+Controls conversion of Markdown blockquote callouts (`> [!type]`) to LaTeX environments.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -371,10 +359,7 @@ See [[My Note]] or [[My Note|alias]].
 
 ## `substitutions`
 
-Lists regular-expression substitutions applied, in order, to the converted LaTeX of
-each document. Each substitution reads the output of the previous one, so a later
-pattern can rely on an earlier rewrite. The substitutions cover a convention of the
-source that no other rule expresses, such as a run-in label or a citation syntax.
+Lists regular-expression substitutions applied, in order, to the converted LaTeX of each document. Each substitution reads the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions cover a convention of the source that no other rule expresses, such as a run-in label or a citation syntax.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -388,15 +373,13 @@ conversion:
       replacement: '\\lead{\1} '
 ```
 
-A chapter that declares `substitutions` replaces the global list, since lists are not
-merged. An invalid pattern stops the conversion before any file is written.
+A chapter that declares `substitutions` replaces the global list, since lists are not merged. An invalid pattern stops the conversion before any file is written.
 
 ---
 
 ## Spec-Level Font Settings
 
-Three font keys sit at the spec top level (outside `conversion`) and affect
-template assembly:
+Three font keys sit at the spec top level (outside `conversion`) and affect template assembly:
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -410,6 +393,4 @@ callout_title_font: "\\sffamily\\bfseries"
 callout_body_font: "\\sffamily"
 ```
 
-Loretex ships a default callouts style file and icons under `loretex/latex/`.
-The `loretex-callouts.sty` file and the `icons/` folder must be available to LaTeX
-at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
+Loretex ships a default callouts style file and icons under `loretex/latex/`. The `loretex-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).

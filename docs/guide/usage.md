@@ -1,12 +1,8 @@
 # Usage
 
-Loretex converts Markdown notes into LaTeX through two modes: single-file conversion
-and spec-based multi-chapter builds. The CLI and the Python API expose the same
-functionality.
+Loretex converts Markdown notes into LaTeX through two modes: single-file conversion and spec-based multi-chapter builds. The CLI and the Python API expose the same functionality.
 
-For the full list of commands and options, see
-[CLI Reference](cli-reference.md). For conversion rules and formatting options, see
-[Configuration](configuration.md).
+For the full list of commands and options, see [CLI Reference](cli-reference.md). For conversion rules and formatting options, see [Configuration](configuration.md).
 
 ## Single-File Conversion
 
@@ -30,8 +26,7 @@ loretex convert-file notes.md --config rules.yaml --anchor 2
 
 ## Spec-Based Conversion
 
-A YAML spec defines the document structure, input/output paths, and conversion
-parameters for multi-chapter builds:
+A YAML spec defines the document structure, input/output paths, and conversion parameters for multi-chapter builds:
 
 ```yaml
 output_dir: ./tex
@@ -94,19 +89,13 @@ chapters:
           note: notebox
 ```
 
-Title files are auxiliary outputs. Template assembly adds only chapter outputs to
-the generated `\input{...}` sequence.
+Title files are auxiliary outputs. Template assembly adds only chapter outputs to the generated `\input{...}` sequence.
 
-Loretex converts every chapter and renders every declared output before changing a
-target file. Therefore, a conversion or template-rendering failure preserves the
-previous output files. Loretex also rejects duplicate target paths before writing.
-Filesystem replacement remains one operation per target; the output set is not a
-multi-file filesystem transaction.
+Loretex converts every chapter and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Loretex also rejects duplicate target paths before writing. Filesystem replacement remains one operation per target; the output set is not a multi-file filesystem transaction.
 
 ## Template Assembly
 
-Adding `template` and `main_output` to the spec generates a `main.tex` file
-with `\input{...}` statements for each chapter:
+Adding `template` and `main_output` to the spec generates a `main.tex` file with `\input{...}` statements for each chapter:
 
 ```yaml
 output_dir: ./tex
@@ -120,18 +109,13 @@ chapters:
   - file: notes/intro.md
 ```
 
-The template must contain a `{{content}}` placeholder where `\input` statements
-are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`,
-`{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`,
-`{{callout_body_font}}`. Custom placeholders defined in `template_vars` are also
-replaced.
+The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `template_vars` are also replaced.
 
 An example template ships at `config/template.tex`.
 
 ## Per-Chapter Overrides
 
-Conversion rules set at the spec level apply globally. Per-chapter `conversion`
-blocks override specific keys without replacing the entire configuration:
+Conversion rules set at the spec level apply globally. Per-chapter `conversion` blocks override specific keys without replacing the entire configuration:
 
 ```yaml
 conversion:
@@ -149,8 +133,7 @@ chapters:
 
 ## Custom AST Transforms
 
-User-defined transforms register in the transform registry and apply during
-conversion:
+User-defined transforms register in the transform registry and apply during conversion:
 
 ```python
 from loretex.conversion import (
@@ -168,9 +151,7 @@ converter = MarkdownToLaTeXConverter(transform_names=["notice"])
 latex = converter.convert_string("# Title")
 ```
 
-A transform is any callable that accepts a `Document` and returns a new `Document`.
-The `register_transform` function stores the callable by name in the global
-`TransformRegistry`. The converter resolves names to callables at construction time.
+A transform is any callable that accepts a `Document` and returns a new `Document`. The `register_transform` function stores the callable by name in the global `TransformRegistry`. The converter resolves names to callables at construction time.
 
 ## Python API
 

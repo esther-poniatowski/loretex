@@ -58,9 +58,7 @@ The system is designed for:
 
 - `assembly.py`:
   - Generates `main.tex` from a template and `\input{...}` lines for chapter files.
-  - Template placeholders include `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}`,
-    `{{bibliography}}`, plus `{{document_font}}`, `{{callout_title_font}}`,
-    and `{{callout_body_font}}`.
+  - Template placeholders include `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, plus `{{document_font}}`, `{{callout_title_font}}`, and `{{callout_body_font}}`.
 
 ### 3. Public API (`loretex.api`)
 
