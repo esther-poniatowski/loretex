@@ -1,66 +1,77 @@
-"""LaTeX generation from AST."""
+"""LaTeX writer of the document model."""
 
 from __future__ import annotations
 
-import re
 from typing import Sequence
 
-from .config import ConversionConfig, HeadingEnvironment
-from .inline import InlineTransformer
-from .labels import slugify
+from .latex_config import HeadingEnvironment, LaTeXConfig
 from .nodes import (
     Callout,
+    Citation,
+    Code,
     CodeBlock,
+    CrossReference,
     Document,
+    Emphasis,
+    Footnote,
     HorizontalRule,
     Image,
+    Inline,
+    LineBreak,
+    Link,
     List,
     ListItem,
+    MarkedSpan,
+    Math,
     MathBlock,
     Node,
     NodeVisitor,
     Paragraph,
+    RawBlock,
+    RawInline,
     Section,
+    Strong,
     Table,
+    Text,
+    WikiLink,
 )
 
 
-class LaTeXGenerator(NodeVisitor):
-    """Generate LaTeX output from AST nodes."""
+class LaTeXGenerator(NodeVisitor[str]):
+    """Write LaTeX from the nodes of the document model.
 
-    def __init__(
-        self,
-        config: ConversionConfig | None = None,
-        inline_transformer: InlineTransformer | None = None,
-    ) -> None:
-        self._config = config or ConversionConfig()
-        self._inline = inline_transformer or InlineTransformer(self._config)
+    Literal text is escaped with the map ``inline.text_escape_map``, then its typographic
+    characters are normalized with ``inline.character_normalization``. Raw TeX is normalized
+    and never escaped, so that a command written in the source keeps working.
+
+    Parameters
+    ----------
+    config : LaTeXConfig, optional
+        Settings of the LaTeX writer, the block ``write.latex`` of a specification.
+    """
+
+    def __init__(self, config: LaTeXConfig | None = None) -> None:
+        self._config = config or LaTeXConfig()
+
+    # --- Blocks ------------------------------------------------
 
     def visit_document(self, node: Document) -> str:
-        """Generate LaTeX for the full document."""
+        """Write the full document."""
         blocks: list[tuple[str, Node | None]] = []
         active_environment: HeadingEnvironment | None = None
-        first_heading_seen = False
 
         for child in node.children:
-            closes_environment = isinstance(child, Section) or (
-                isinstance(child, CodeBlock)
-                and self._config.code_blocks.is_passthrough(child.language)
-            )
+            # A heading or a raw TeX block ends the environment of the heading before it.
+            closes_environment = isinstance(child, (Section, RawBlock))
             if active_environment and closes_environment:
                 blocks.append((active_environment.end(), None))
                 active_environment = None
 
             if isinstance(child, Section):
-                is_first = not first_heading_seen
-                first_heading_seen = True
-                environment = self._config.headings.resolve_environment(child.title)
+                environment = self._config.headings.resolve_environment(child.text)
                 if environment:
-                    title = self._inline.convert(child.title)
-                    blocks.append((environment.begin(title), None))
+                    blocks.append((environment.begin(self.render_inlines(child.title)), None))
                     active_environment = environment
-                    continue
-                if is_first and not self._config.headings.emit_first:
                     continue
 
             block = child.accept(self)
@@ -76,7 +87,7 @@ class LaTeXGenerator(NodeVisitor):
         blocks: Sequence[tuple[str, Node | None]],
         default_separator: str = "\n\n",
     ) -> str:
-        """Join rendered blocks while preserving display-math paragraph boundaries."""
+        """Join written blocks while preserving the paragraph boundaries of display equations."""
         if not blocks:
             return ""
 
@@ -102,7 +113,7 @@ class LaTeXGenerator(NodeVisitor):
         return output
 
     def _render_blocks(self, children: list[Node]) -> list[tuple[str, Node]]:
-        """Render child nodes while retaining the nodes that govern their boundaries."""
+        """Write child blocks while retaining the nodes that govern their boundaries."""
         blocks: list[tuple[str, Node]] = []
         for child in children:
             block = child.accept(self)
@@ -110,27 +121,26 @@ class LaTeXGenerator(NodeVisitor):
                 blocks.append((block, child))
         return blocks
 
-    def render_inline(self, text: str) -> str:
-        """Render inline Markdown under the generator's effective configuration."""
-        return self._inline.convert(text)
+    def render_inlines(self, nodes: Sequence[Inline]) -> str:
+        """Write a sequence of inline nodes, such as the title of a heading."""
+        return "".join(node.accept(self) for node in nodes)
 
     def visit_section(self, node: Section) -> str:
-        """Convert heading to LaTeX sectioning command."""
+        """Write a heading as a sectioning command, with its label when configured."""
         command = self._config.headings.resolve_command(node.level)
-        title = self._inline.convert(node.title)
-        section = f"\\{command}{{{title}}}"
+        section = f"\\{command}{{{self.render_inlines(node.title)}}}"
         if self._config.labels.auto_label_headings:
-            label = self._make_label(node.title)
+            label = self._config.labels.label(node.identifier)
             label_cmd = self._config.labels.label_template.format(label=label)
             return f"{section}\n{label_cmd}"
         return section
 
     def visit_paragraph(self, node: Paragraph) -> str:
-        """Convert paragraph to LaTeX with inline formatting."""
-        return self._inline.convert(node.content)
+        """Write a paragraph."""
+        return self.render_inlines(node.children)
 
     def visit_list(self, node: List) -> str:
-        """Convert list to itemize or enumerate environment."""
+        """Write a list as its configured environment."""
         env = (
             self._config.lists.ordered_environment
             if node.ordered
@@ -141,7 +151,7 @@ class LaTeXGenerator(NodeVisitor):
         return f"\\begin{{{env}}}\n{body}\n\\end{{{env}}}"
 
     def visit_list_item(self, node: ListItem) -> str:
-        """Convert list item to LaTeX \\item."""
+        """Write a list item as ``\\item``."""
         blocks = self._render_blocks(node.content)
         if not blocks:
             return "\\item"
@@ -151,27 +161,29 @@ class LaTeXGenerator(NodeVisitor):
             return f"\\item {body}"
         return f"\\item\n{body}"
 
+    def visit_raw_block(self, node: RawBlock) -> str:
+        """Write a raw TeX block as is; drop a block of another format."""
+        return node.text if node.format == "tex" else ""
+
     def visit_code_block(self, node: CodeBlock) -> str:
-        """Convert fenced code block to configured environment."""
-        if self._config.code_blocks.is_passthrough(node.language):
-            return node.content
+        """Write a code block in its configured environment."""
         begin = self._config.code_blocks.begin(node.language)
         end = self._config.code_blocks.end()
         return f"{begin}\n{node.content}\n{end}"
 
     def visit_horizontal_rule(self, node: HorizontalRule) -> str:
-        """Convert horizontal rule to LaTeX rule."""
+        """Write a horizontal rule."""
         return self._config.horizontal_rule.render()
 
     def visit_math_block(self, node: MathBlock) -> str:
-        """Convert block math to configured LaTeX."""
+        """Write a display equation."""
         return self._config.math.format_block(node.content, node.label)
 
     def visit_callout(self, node: Callout) -> str:
-        """Convert callout to custom LaTeX environment."""
+        """Write a callout as the environment of its type."""
         body = self._join_blocks(self._render_blocks(node.children))
         environment = self._config.callouts.resolve_environment(node.callout_type)
-        title = self._inline.convert(node.title) if node.title else None
+        title = self.render_inlines(node.title) if node.title else None
         if title and self._config.callouts.title_template is not None:
             title_suffix = self._config.callouts.title_template.format(title=title)
             begin = f"\\begin{{{environment}}}{title_suffix}"
@@ -180,82 +192,156 @@ class LaTeXGenerator(NodeVisitor):
         return f"{begin}\n{body}\n\\end{{{environment}}}"
 
     def visit_image(self, node: Image) -> str:
-        """Convert image node to LaTeX includegraphics."""
+        """Write an image with the configured graphics block."""
         return self._config.images.format_block(node.source_path, node.width_px)
 
     def visit_table(self, node: Table) -> str:
-        """Convert table node to LaTeX tabular environment."""
+        """Write a table in its configured environment."""
         col_spec = "".join(node.alignments)
-        header_cells = " & ".join(self._inline.convert(c) for c in node.header)
+        header_cells = " & ".join(self.render_inlines(cell.children) for cell in node.header)
         body_lines = []
         for row in node.rows:
             rendered_cells = []
-            idx = 0
-            while idx < len(row):
-                cell = row[idx]
-                content, col_span, row_span = _parse_cell_span(cell)
-                latex = self._inline.convert(content)
-                if row_span > 1:
-                    command = self._config.tables.multirow_command
-                    if not command.startswith("\\"):
-                        command = f"\\{command}"
-                    latex = f"{command}{{{row_span}}}{{*}}{{{latex}}}"
-                if col_span > 1:
+            for cell in row:
+                latex = self.render_inlines(cell.children)
+                if cell.row_span > 1:
+                    command = self._ensure_command(self._config.tables.multirow_command)
+                    latex = f"{command}{{{cell.row_span}}}{{*}}{{{latex}}}"
+                if cell.col_span > 1:
                     align = self._config.tables.multicolumn_align
-                    latex = f"\\multicolumn{{{col_span}}}{{{align}}}{{{latex}}}"
-                    idx += col_span
-                else:
-                    idx += 1
+                    latex = f"\\multicolumn{{{cell.col_span}}}{{{align}}}{{{latex}}}"
                 rendered_cells.append(latex)
             cells = " & ".join(rendered_cells)
             body_lines.append(f"{cells} \\\\")
 
+        environment = self._config.tables.environment
         if self._config.tables.include_hlines:
             return (
-                f"\\begin{{{self._config.tables.environment}}}{{{col_spec}}}\n"
+                f"\\begin{{{environment}}}{{{col_spec}}}\n"
                 f"\\hline\n"
                 f"{header_cells} \\\\\n"
                 f"\\hline\n" + "\n".join(body_lines) + "\n"
                 "\\hline\n"
-                f"\\end{{{self._config.tables.environment}}}"
+                f"\\end{{{environment}}}"
             )
 
         return (
-            f"\\begin{{{self._config.tables.environment}}}{{{col_spec}}}\n"
+            f"\\begin{{{environment}}}{{{col_spec}}}\n"
             f"{header_cells} \\\\\n" + "\n".join(body_lines) + "\n"
-            f"\\end{{{self._config.tables.environment}}}"
+            f"\\end{{{environment}}}"
         )
 
-    def _make_label(self, title: str) -> str:
-        """Derive the label of a heading from its title, with the configured prefix."""
-        normalized = slugify(title, self._config.labels.label_separator)
-        prefix = self._config.labels.label_prefix
-        if prefix:
-            return f"{prefix}{self._config.labels.label_separator}{normalized}"
-        return normalized
+    # --- Inline content ----------------------------------------
 
+    def visit_text(self, node: Text) -> str:
+        """Write literal text, escaped and then normalized."""
+        escape_map = self._config.inline.text_escape_map
+        escaped = "".join(escape_map.get(char, char) for char in node.text)
+        return self._normalize_characters(escaped)
 
-def _parse_cell_span(cell: str) -> tuple[str, int, int]:
-    """Read the spans that end a table cell, such as `{col=2, row=3}`.
+    def visit_raw_inline(self, node: RawInline) -> str:
+        """Write raw TeX as is, apart from its typographic characters; drop other formats."""
+        if node.format != "tex":
+            return ""
+        return self._normalize_characters(node.text)
 
-    Returns
-    -------
-    tuple[str, int, int]
-        Text of the cell without its spans, then its numbers of columns and of rows.
-    """
-    match = re.search(r"\{([^{}]+)\}\s*$", cell)
-    col_span = 1
-    row_span = 1
-    if match:
-        props = match.group(1)
-        for entry in props.split(","):
-            entry = entry.strip()
-            if "=" not in entry:
-                continue
-            key, value = [part.strip() for part in entry.split("=", 1)]
-            if key == "col":
-                col_span = int(value)
-            if key == "row":
-                row_span = int(value)
-        cell = cell[: match.start()].rstrip()
-    return cell, col_span, row_span
+    def visit_code(self, node: Code) -> str:
+        """Write inline code with the configured command, escaped with the code map."""
+        command = self._ensure_command(self._config.inline.code_command)
+        escape_map = self._config.inline.texttt_escape_map
+        escaped = "".join(escape_map.get(char, char) for char in node.text)
+        return f"{command}{{{escaped}}}"
+
+    def visit_math(self, node: Math) -> str:
+        """Write an inline equation in the template, or after it if it holds no placeholder."""
+        template = self._config.inline.inline_math_template
+        if "{content}" in template:
+            return template.format(content=node.content)
+        if "{text}" in template:
+            return template.format(text=node.content)
+        return f"{template}{node.content}"
+
+    def visit_line_break(self, node: LineBreak) -> str:
+        """Write a line break with the configured command, followed by a space."""
+        return f"{self._ensure_command(self._config.inline.line_break_command)} "
+
+    def visit_strong(self, node: Strong) -> str:
+        """Write strong emphasis with the configured command."""
+        command = self._ensure_command(self._config.inline.bold_command)
+        return f"{command}{{{self.render_inlines(node.children)}}}"
+
+    def visit_emphasis(self, node: Emphasis) -> str:
+        """Write emphasis with the configured command."""
+        command = self._ensure_command(self._config.inline.italic_command)
+        return f"{command}{{{self.render_inlines(node.children)}}}"
+
+    def visit_marked_span(self, node: MarkedSpan) -> str:
+        """Write a marked span in the template of its marker, or as a command argument."""
+        text = self.render_inlines(node.children)
+        template = self._config.inline.marked_spans.get(node.name)
+        if template is None:
+            return text
+        if "{text}" in template or "{content}" in template:
+            return template.format(text=text, content=text)
+        return f"{self._ensure_command(template)}{{{text}}}"
+
+    def visit_link(self, node: Link) -> str:
+        """Write a link; a URL that starts with ``#`` refers to a heading of the document."""
+        links = self._config.links
+        if node.identifier is not None:
+            return links.format_internal(self._config.labels.label(node.identifier))
+        if node.form == "auto":
+            return links.format_autolink(node.url)
+        if node.form == "url":
+            return links.format_url_only(node.url)
+        return links.format_external(node.url, self.render_inlines(node.children))
+
+    def visit_citation(self, node: Citation) -> str:
+        """Write a citation group.
+
+        A group without any locator is written as one command. Otherwise each key has its own
+        command, and the commands are joined by the configured separator.
+        """
+        citations = self._config.citations
+        if all(entry.locator is None for entry in node.entries):
+            return citations.format_citation([entry.key for entry in node.entries])
+        rendered = [
+            (
+                citations.format_citation_with_locator([entry.key], entry.locator)
+                if entry.locator
+                else citations.format_citation([entry.key])
+            )
+            for entry in node.entries
+        ]
+        return citations.multi_cite_separator.join(rendered)
+
+    def visit_cross_reference(self, node: CrossReference) -> str:
+        """Write a cross-reference to a full label."""
+        return self._config.cross_references.format(node.label)
+
+    def visit_footnote(self, node: Footnote) -> str:
+        """Write a footnote at its reference."""
+        return self._config.footnotes.format_footnote(self.render_inlines(node.children))
+
+    def visit_wiki_link(self, node: WikiLink) -> str:
+        """Write a wiki link to the label derived from its target."""
+        wiki_links = self._config.wiki_links
+        if node.alias is not None:
+            return wiki_links.format_alias(node.identifier, node.alias)
+        return wiki_links.format_link(node.identifier)
+
+    # --- Helpers -----------------------------------------------
+
+    def _normalize_characters(self, text: str) -> str:
+        """Replace the typographic characters of a text with their configured LaTeX forms."""
+        for source, target in self._config.inline.character_normalization:
+            text = text.replace(source, target)
+        return text
+
+    @staticmethod
+    def _ensure_command(command: str) -> str:
+        """Return a LaTeX command with its leading backslash."""
+        command = command.strip()
+        if command.startswith("\\"):
+            return command
+        return f"\\{command}"

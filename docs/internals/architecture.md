@@ -6,7 +6,7 @@ This document describes how Loretex is structured and how its components interac
 
 Loretex is organized into a small set of modules, each with a single responsibility:
 
-- `loretex.conversion`: Markdown → LaTeX engine (parser, AST, inline rules, generator).
+- `loretex.conversion`: Markdown → LaTeX engine (block parser, inline parser, document model, generator).
 - `loretex.pipeline`: Template rendering and `main.tex` assembly.
 - `loretex.api`: Public API (simple entry points).
 - `loretex.config`: Spec parsing and validation.
@@ -27,26 +27,26 @@ The system is designed for:
 **Modules:**
 
 - `parser.py`:
-  - Parses Markdown to an AST (`nodes.py`).
-  - Handles headings, lists, code blocks, tables, callouts, images, etc.
+  - Reads Markdown blocks into the document model (`nodes.py`).
+  - Handles headings, lists, code blocks, tables with their cell spans, callouts, images, etc.
+
+- `inline_parser.py`:
+  - Reads the text of each block into inline nodes (emphasis, links, citations, footnotes, wiki links, code, mathematics, raw TeX).
 
 - `nodes.py`:
-  - AST node definitions + visitor interface.
-
-- `inline.py`:
-  - Inline transformations (bold, italics, links, citations, footnotes, wiki links).
+  - Block and inline node definitions, and the generic visitor interface `NodeVisitor[T]`.
 
 - `generator.py`:
-  - Visitor implementation that turns AST into LaTeX.
-  - Adds heading labels, formats tables, emits callout environments, etc.
+  - LaTeX writer: a visitor that turns the document model into LaTeX.
+  - Escapes literal text, adds heading labels, formats tables, emits callout environments, etc.
 
 - `engine.py`:
   - Orchestrates parsing → transforms → generation.
   - Applies optional preprocessing (front matter stripping, math normalization).
 
-- `config.py`:
-  - Conversion configuration models and defaults.
-  - Configurable via YAML spec.
+- `config.py`, `read_config.py`, `latex_config.py`:
+  - Settings of one conversion: the blocks `read` (reader settings) and `write.latex` (LaTeX writer settings) of a spec, with their defaults.
+  - `_settings.py` reads and writes the settings groups for both blocks.
 
 - `registry.py` / `transforms.py`:
   - Optional AST transform registry and pipeline.
@@ -84,13 +84,13 @@ The system is designed for:
    - Footnote extraction.
 
 3. **Parsing**
-   - Markdown → AST (`nodes.py`).
+   - Markdown → document model (`parser.py` + `inline_parser.py`).
 
 4. **Transform Pipeline** (optional)
    - User-registered transforms apply to AST.
 
 5. **Generation**
-   - AST → LaTeX (`generator.py` + `inline.py`).
+   - Document model → LaTeX (`generator.py`).
 
 6. **Output**
    - Write `*.tex` chapter files.

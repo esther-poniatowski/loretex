@@ -279,7 +279,7 @@ Content here.
 """
     latex = converter.convert_string(
         markdown,
-        overrides={"parsing": {"strip_yaml_front_matter": True}},
+        overrides={"read": {"parsing": {"strip_yaml_front_matter": True}}},
     )
     assert r"\section{Heading}" in latex
     assert "title:" not in latex
@@ -315,7 +315,7 @@ def test_math_block_brackets() -> None:
     markdown = "$$\nE = mc^2\n$$"
     latex = converter.convert_string(
         markdown,
-        overrides={"math": {"block_style": "brackets"}},
+        overrides={"write": {"latex": {"math": {"block_style": "brackets"}}}},
     )
     assert r"\[" in latex
     assert r"\]" in latex

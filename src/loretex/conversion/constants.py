@@ -15,6 +15,19 @@ DEFAULT_SECTION_COMMANDS: dict[int, str] = {
 }
 """Mapping from relative heading level to LaTeX section command."""
 
+# Character escaping for literal text
+DEFAULT_TEXT_ESCAPE_MAP: dict[str, str] = {
+    "#": r"\#",
+    "%": r"\%",
+    "&": r"\&",
+}
+"""Escape sequences for the special characters of literal text that raw TeX never needs.
+
+The other special characters (backslash, braces, ``$``, ``_``, ``^``, ``~``) stay unescaped,
+because prose written for LaTeX uses them in raw commands that the reader does not yet
+delimit.
+"""
+
 # Character escaping for \texttt
 DEFAULT_TEXTTT_ESCAPE_MAP: dict[str, str] = {
     "\\": r"\textbackslash{}",

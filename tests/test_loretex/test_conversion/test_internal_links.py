@@ -17,6 +17,6 @@ def test_auto_label_headings() -> None:
     markdown = "# Intro Section"
     latex = converter.convert_string(
         markdown,
-        overrides={"labels": {"auto_label_headings": True}},
+        overrides={"write": {"latex": {"labels": {"auto_label_headings": True}}}},
     )
     assert r"\label{intro-section}" in latex

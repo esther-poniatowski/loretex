@@ -45,10 +45,19 @@
    :show-inheritance:
 ```
 
-## Inline
+## Inline Parser
 
 ```{eval-rst}
-.. automodule:: loretex.conversion.inline
+.. automodule:: loretex.conversion.inline_parser
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
+## LaTeX Config
+
+```{eval-rst}
+.. automodule:: loretex.conversion.latex_config
    :members:
    :undoc-members:
    :show-inheritance:
@@ -76,6 +85,15 @@
 
 ```{eval-rst}
 .. automodule:: loretex.conversion.parser
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
+## Read Config
+
+```{eval-rst}
+.. automodule:: loretex.conversion.read_config
    :members:
    :undoc-members:
    :show-inheritance:

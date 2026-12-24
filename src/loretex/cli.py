@@ -35,7 +35,6 @@ from loretex.api import convert_file as api_convert_file
 from loretex.api import convert_spec as api_convert_spec
 from loretex.api import check_overwrites
 from loretex.conversion import ConversionConfig, LoretexError
-from loretex.conversion.config import has_anchor_override
 from loretex.utils.io import load_yaml_spec
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
@@ -134,10 +133,13 @@ def convert_file(
         "-c",
         exists=True,
         dir_okay=False,
-        help="Optional YAML conversion config, with the schema of the conversion block of a spec.",
+        help="Optional YAML settings file, with the blocks read and write of a spec.",
     ),
-    anchor_level: int = typer.Option(
-        1, "--anchor", "-a", help="Markdown heading mapped to \\section{}."
+    anchor_level: int | None = typer.Option(
+        None,
+        "--anchor",
+        "-a",
+        help="Markdown heading level read as the top section; overrides the settings file.",
     ),
     force: bool = typer.Option(False, "--force", help=FORCE_HELP),
 ) -> None:
@@ -151,8 +153,10 @@ def convert_file(
         if config_data is None:
             config_data = {}
         config = ConversionConfig.from_dict(config_data)
-        if not has_anchor_override(config_data):
-            config = config.with_overrides({"headings": {"anchor_level": anchor_level}})
+        if anchor_level is not None:
+            config = config.with_overrides(
+                {"read": {"headings": {"anchor_level": anchor_level}}}
+            )
         latex_text = api_convert_file(input_path, output_path, config=config, force=force)
     except (ValueError, yaml.YAMLError) as error:  # a config error
         raise _fail(error, USAGE_ERROR) from error

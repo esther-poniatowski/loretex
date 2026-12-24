@@ -1,8 +1,10 @@
-"""Markdown parser producing an AST for conversion."""
+"""Reading of Markdown blocks into the document model."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
+from typing import Mapping
 
 from .constants import TAB_WIDTH
 from .exceptions import (
@@ -13,6 +15,8 @@ from .exceptions import (
     InvalidListError,
     InvalidMathBlockError,
 )
+from .inline_parser import InlineParser
+from .labels import slugify
 from .nodes import (
     Callout,
     CodeBlock,
@@ -24,13 +28,24 @@ from .nodes import (
     MathBlock,
     Node,
     Paragraph,
+    RawBlock,
     Section,
     Table,
+    TableCell,
 )
+from .read_config import ReadConfig
+
+
+@dataclass(frozen=True)
+class _ReadContext:
+    """Settings and inline reader of one call of :meth:`MarkdownParser.parse`."""
+
+    settings: ReadConfig
+    inline: InlineParser
 
 
 class MarkdownParser:
-    """Parse Markdown text into an AST."""
+    """Read Markdown blocks into the document model; an :class:`InlineParser` reads their text."""
 
     _code_fence_pattern = re.compile(r"^(?P<indent>[ \t]*)```(?P<lang>[A-Za-z0-9_-]+)?\s*$")
     _code_fence_end_pattern = re.compile(r"^[ \t]*```\s*$")
@@ -51,24 +66,37 @@ class MarkdownParser:
         r"^(?P<delimiter>\$\$|\\\])(?:\s+\{#(?P<label>[A-Za-z0-9:_-]+)\})?\s*$"
     )
 
-    def parse(self, source: str) -> Document:
-        """Parse Markdown source into AST.
+    def parse(
+        self,
+        source: str,
+        settings: ReadConfig | None = None,
+        footnotes: Mapping[str, str] | None = None,
+    ) -> Document:
+        """Read a Markdown source into a document.
 
         Parameters
         ----------
         source : str
-            Raw Markdown source.
+            Markdown source, without its footnote definitions.
+        settings : ReadConfig, optional
+            Settings of the reader; the default reads with the default settings.
+        footnotes : Mapping[str, str], optional
+            Text of each footnote definition of the source, by its key.
 
         Returns
         -------
         Document
-            Parsed document node.
+            Document that holds the blocks of the source, titled by its first heading.
         """
-        lines = source.splitlines()
-        children = self._parse_lines(lines)
-        return Document(children=children)
+        settings = settings or ReadConfig()
+        ctx = _ReadContext(settings=settings, inline=InlineParser(settings, footnotes))
+        children = self._parse_lines(source.splitlines(), ctx)
+        first = next((child for child in children if isinstance(child, Section)), None)
+        if first is not None and settings.headings.drop_first_heading:
+            children.remove(first)
+        return Document(children=children, title=first.title if first is not None else None)
 
-    def _parse_lines(self, lines: list[str]) -> list[Node]:
+    def _parse_lines(self, lines: list[str], ctx: _ReadContext) -> list[Node]:
         """Parse a list of lines into AST nodes."""
         nodes: list[Node] = []
         i = 0
@@ -82,13 +110,13 @@ class MarkdownParser:
                 continue
 
             if self._is_callout_header(raw_line):
-                callout, consumed = self._parse_callout(lines, i)
+                callout, consumed = self._parse_callout(lines, i, ctx)
                 nodes.append(callout)
                 i += consumed
                 continue
 
             if self._is_code_fence_start(normalized_line):
-                code_block, consumed = self._parse_code_block(lines, i)
+                code_block, consumed = self._parse_code_block(lines, i, ctx)
                 nodes.append(code_block)
                 i += consumed
                 continue
@@ -100,12 +128,12 @@ class MarkdownParser:
                 continue
 
             if self._is_heading(normalized_line):
-                nodes.append(self._parse_heading(normalized_line, i))
+                nodes.append(self._parse_heading(normalized_line, i, ctx))
                 i += 1
                 continue
 
             if self._is_list_item(normalized_line):
-                list_node, consumed = self._parse_list(lines, i)
+                list_node, consumed = self._parse_list(lines, i, ctx)
                 nodes.append(list_node)
                 i += consumed
                 continue
@@ -116,7 +144,7 @@ class MarkdownParser:
                 continue
 
             if self._is_table_start(lines, i):
-                table, consumed = self._parse_table(lines, i)
+                table, consumed = self._parse_table(lines, i, ctx)
                 nodes.append(table)
                 i += consumed
                 continue
@@ -152,12 +180,14 @@ class MarkdownParser:
                 paragraph_lines.append(normalized_line)
                 i += 1
 
-            nodes.append(Paragraph(content="\n".join(paragraph_lines)))
+            nodes.append(Paragraph(children=ctx.inline.parse("\n".join(paragraph_lines))))
 
         return nodes
 
-    def _parse_code_block(self, lines: list[str], start_idx: int) -> tuple[CodeBlock, int]:
-        """Parse fenced code block."""
+    def _parse_code_block(
+        self, lines: list[str], start_idx: int, ctx: _ReadContext
+    ) -> tuple[CodeBlock | RawBlock, int]:
+        """Parse a fenced code block; a block in a raw TeX language becomes a raw block."""
         normalized_start = self._normalized_line(lines[start_idx])
         match = self._code_fence_pattern.match(normalized_start)
         if not match:
@@ -180,7 +210,10 @@ class MarkdownParser:
         else:
             raise InvalidCodeFenceError(start_idx + 1, lines[start_idx])
 
-        return CodeBlock(language=language, content="\n".join(content_lines)), i - start_idx
+        content = "\n".join(content_lines)
+        if ctx.settings.code_blocks.is_raw_tex(language):
+            return RawBlock(format="tex", text=content), i - start_idx
+        return CodeBlock(language=language, content=content), i - start_idx
 
     def _parse_math_block(self, lines: list[str], start_idx: int) -> tuple[MathBlock, int]:
         """Parse block math delimited by $$ or \\[."""
@@ -245,14 +278,16 @@ class MarkdownParser:
             1,
         )
 
-    def _parse_callout(self, lines: list[str], start_idx: int) -> tuple[Callout, int]:
+    def _parse_callout(
+        self, lines: list[str], start_idx: int, ctx: _ReadContext
+    ) -> tuple[Callout, int]:
         """Parse callout block."""
         header_line = lines[start_idx]
         match = self._callout_header_pattern.match(header_line)
         if not match:
             raise InvalidCalloutError(start_idx + 1, header_line)
         callout_type = match.group("type")
-        title = match.group("title") if match.group("title") else None
+        title = ctx.inline.parse(match.group("title")) if match.group("title") else None
 
         content_lines: list[str] = []
         i = start_idx + 1
@@ -265,19 +300,26 @@ class MarkdownParser:
             content_lines.append(self._strip_callout_prefix(line))
             i += 1
 
-        children = self._parse_lines(content_lines)
+        children = self._parse_lines(content_lines, ctx)
         return Callout(callout_type=callout_type, title=title, children=children), i - start_idx
 
-    def _parse_heading(self, line: str, line_idx: int) -> Section:
+    def _parse_heading(self, line: str, line_idx: int, ctx: _ReadContext) -> Section:
         """Parse Markdown heading line."""
         match = self._heading_pattern.match(line)
         if not match:
             raise InvalidHeadingError(line_idx + 1, line)
-        level = len(match.group("marks"))
+        level = ctx.settings.headings.relative_level(len(match.group("marks")))
         title = match.group("title").strip()
-        return Section(level=level, title=title)
+        return Section(
+            level=level,
+            title=ctx.inline.parse(title),
+            text=title,
+            identifier=slugify(title, ctx.settings.labels.label_separator),
+        )
 
-    def _parse_list(self, lines: list[str], start_idx: int) -> tuple[List, int]:
+    def _parse_list(
+        self, lines: list[str], start_idx: int, ctx: _ReadContext
+    ) -> tuple[List, int]:
         """Parse list starting at start_idx."""
         start_line = self._normalized_line(lines[start_idx])
         match = self._list_item_pattern.match(start_line)
@@ -302,14 +344,18 @@ class MarkdownParser:
                 break
             if self._is_ordered_marker(item_match.group("marker")) != ordered:
                 break
-            item, consumed = self._parse_list_item(lines, i, item_match)
+            item, consumed = self._parse_list_item(lines, i, item_match, ctx)
             list_node.items.append(item)
             i += consumed
 
         return list_node, i - start_idx
 
     def _parse_list_item(
-        self, lines: list[str], start_idx: int, match: re.Match[str]
+        self,
+        lines: list[str],
+        start_idx: int,
+        match: re.Match[str],
+        ctx: _ReadContext,
     ) -> tuple[ListItem, int]:
         """Parse a list item and its continuation lines."""
         base_indent = self._indent_width(match.group("indent"))
@@ -337,7 +383,7 @@ class MarkdownParser:
             item_lines.append(self._dedent_line(normalized_line, content_indent))
             i += 1
 
-        children = self._parse_lines(item_lines) if item_lines else []
+        children = self._parse_lines(item_lines, ctx) if item_lines else []
         return ListItem(content=children), i - start_idx
 
     def _parse_image_line(self, line: str, line_idx: int) -> Image:
@@ -361,24 +407,44 @@ class MarkdownParser:
             and self._table_separator_pattern.match(separator_line) is not None
         )
 
-    def _parse_table(self, lines: list[str], start_idx: int) -> tuple[Table, int]:
-        """Parse a Markdown table starting at start_idx."""
+    def _parse_table(
+        self, lines: list[str], start_idx: int, ctx: _ReadContext
+    ) -> tuple[Table, int]:
+        """Parse a Markdown table starting at start_idx.
+
+        The header cells are read as written. A body cell may end with its spans, such as
+        ``{col=2}``; a cell that spans several columns replaces the cells that follow it.
+        """
         header_line = self._normalized_line(lines[start_idx]).strip()
         separator_line = self._normalized_line(lines[start_idx + 1]).strip()
 
-        header = self._parse_table_row(header_line)
+        header = [
+            TableCell(children=ctx.inline.parse(cell)) for cell in self._parse_table_row(header_line)
+        ]
         alignments = self._parse_alignments(separator_line)
 
-        rows: list[list[str]] = []
+        rows: list[list[TableCell]] = []
         i = start_idx + 2
         while i < len(lines):
             normalized_line = self._normalized_line(lines[i]).strip()
             if not self._table_row_pattern.match(normalized_line):
                 break
-            rows.append(self._parse_table_row(normalized_line))
+            rows.append(self._parse_body_cells(self._parse_table_row(normalized_line), ctx))
             i += 1
 
         return Table(alignments=alignments, header=header, rows=rows), i - start_idx
+
+    def _parse_body_cells(self, cells: list[str], ctx: _ReadContext) -> list[TableCell]:
+        """Read the cells of a body row with their spans."""
+        body: list[TableCell] = []
+        idx = 0
+        while idx < len(cells):
+            content, col_span, row_span = _parse_cell_span(cells[idx])
+            body.append(
+                TableCell(children=ctx.inline.parse(content), col_span=col_span, row_span=row_span)
+            )
+            idx += col_span if col_span > 1 else 1
+        return body
 
     def _parse_table_row(self, line: str) -> list[str]:
         """Parse a table row into cell contents."""
@@ -481,3 +547,34 @@ class MarkdownParser:
         if len(line) <= indent:
             return line.lstrip()
         return line[indent:]
+
+
+def _parse_cell_span(cell: str) -> tuple[str, int, int]:
+    """Read the spans that end a table cell, such as ``{col=2, row=3}``.
+
+    Returns
+    -------
+    tuple[str, int, int]
+        Text of the cell without its spans, then its numbers of columns and of rows.
+
+    Examples
+    --------
+    >>> _parse_cell_span("Total {col=2}")
+    ('Total', 2, 1)
+    """
+    match = re.search(r"\{([^{}]+)\}\s*$", cell)
+    col_span = 1
+    row_span = 1
+    if match:
+        props = match.group(1)
+        for entry in props.split(","):
+            entry = entry.strip()
+            if "=" not in entry:
+                continue
+            key, value = [part.strip() for part in entry.split("=", 1)]
+            if key == "col":
+                col_span = int(value)
+            if key == "row":
+                row_span = int(value)
+        cell = cell[: match.start()].rstrip()
+    return cell, col_span, row_span

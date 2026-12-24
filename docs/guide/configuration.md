@@ -2,51 +2,174 @@
 
 ## Overview
 
-Loretex reads conversion rules from the `conversion` block of a YAML spec file. Defaults are defined in the Python dataclass `ConversionConfig` (`src/loretex/conversion/config.py`). Spec-level values override those defaults.
+Loretex reads its settings from two blocks of a YAML file:
 
-The `conversion` block contains 17 sub-sections, each controlling one aspect of the Markdown-to-LaTeX pipeline. All sub-sections and keys are optional; omitted keys fall back to built-in defaults.
+- `read` changes how the Markdown source is read into the document model, whatever the output format;
+- `write.latex` changes the LaTeX that the LaTeX writer produces from the model.
+
+The two blocks appear in three places with one schema:
+
+- at the top level of a spec, for every chapter;
+- in a chapter entry of a spec, where they override the top-level blocks key by key;
+- in the settings file that `loretex convert-file --config` reads.
+
+Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/loretex/conversion/read_config.py`) and `LaTeXConfig` (`src/loretex/conversion/latex_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
 
 ```yaml
-conversion:
+read:
   headings:
-    anchor_level: 1
+    anchor_level: 2
   parsing:
     strip_yaml_front_matter: true
-  math:
-    block_style: brackets
+write:
+  latex:
+    math:
+      block_style: brackets
+chapters:
+  - file: intro.md
+    read:
+      headings:
+        drop_first_heading: true
+```
+
+When a group concerns both reading and writing, such as `headings`, the group has the same name in both blocks, with different keys in each.
+
+> [!IMPORTANT]
+> **Migration from the block conversion**
+> A spec of the former format stops with an error. Such a spec holds the block `conversion`, a top-level key of the main file such as `template`, or one of the keys `anchor_level`, `options` and `rules`. The script `scripts/migrate_spec.py` rewrites such a spec into the blocks `read` and `write`, with the same output.
+
+---
+
+## Reader Settings: `read`
+
+### `read.parsing`
+
+Controls the treatment of the source before its blocks are read.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `strip_yaml_front_matter` | `bool` | `false` | Remove YAML front matter (`---` delimited) before conversion. |
+
+### `read.headings`
+
+Controls the projection of the source headings into the document model.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `anchor_level` | `int` | `1` | Markdown heading level read as the top section. |
+| `drop_first_heading` | `bool` | `false` | Whether the first heading leaves the body. |
+
+A heading at `anchor_level` receives level 1 in the model, and each deeper level increments the level. A heading above the anchor also receives level 1. The writer then selects the command of each level, such as `write.latex.headings.commands[1]`.
+
+The first heading titles the document whether it stays in the body or not, so a chapter `title` output receives it in both cases.
+
+```yaml
+read:
+  headings:
+    anchor_level: 2
+    drop_first_heading: true
+```
+
+### `read.inline`
+
+Declares the marked spans: text between two occurrences of a marker, such as `==text==`.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `marked_spans` | `map[str, str]` | `{highlight: "=="}` | Name of each marked span mapped to its marker. Markers must be distinct. |
+
+The reader records the name of each span. Each writer renders the span by its name, as `write.latex.inline.marked_spans` does. Longer markers are read before shorter ones. An empty map reads no marked span.
+
+```yaml
+read:
+  inline:
+    marked_spans:
+      highlight: "=="
+      underline: "++"
+```
+
+### `read.cross_references`
+
+Declares the prefixes of direct target tokens, such as `@fig:results`.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `prefixes` | `list[str]` | `[]` | Accepted target prefixes, without the leading `@` or trailing `:`. |
+
+A token whose prefix is declared becomes a cross-reference to its full target, including the prefix. The writer renders it with `write.latex.cross_references.template`.
+
+```yaml
+read:
+  cross_references:
+    prefixes: [eq, fig, sec, tab]
+```
+
+### `read.code_blocks`
+
+Declares the fence languages whose blocks hold raw TeX instead of code.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `raw_tex_languages` | `list[str]` | `[]` | Fence languages, compared without case, whose contents the LaTeX writer emits as is. |
+
+A raw TeX block also closes the environment of the heading before it.
+
+```yaml
+read:
+  code_blocks:
+    raw_tex_languages: [latex]
+```
+
+### `read.labels`
+
+Controls the identifiers that the reader derives from heading texts and from the targets of internal links.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `label_separator` | `str` | `"-"` | Character that replaces each run of non-alphanumeric characters in an identifier. |
+
+An identifier is the text in lower case, with the separator in place of each run of other characters. The heading `## Some Section` and the link `[see](#Some Section)` both receive the identifier `some-section`.
+
+### `read.wiki_links`
+
+Controls the identifiers that the reader derives from the targets of wiki links.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `label_separator` | `str` | `"-"` | Separator of the identifier of a wiki link target. |
+
+```markdown
+See [[My Note]] or [[My Note|alias]].
 ```
 
 ---
 
-## `headings`
+## LaTeX Writer Settings: `write.latex`
 
-Controls how Markdown heading levels map to LaTeX section commands.
+### `write.latex.headings`
+
+Controls the sectioning commands of the heading levels and the environments that replace headings.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `anchor_level` | `int` | `1` | Markdown heading level mapped to `\section{}`. |
-| `commands` | `map[int, str]` | `{1: section, 2: subsection, 3: subsubsection, 4: paragraph}` | Mapping from *relative* heading level to LaTeX command name. |
+| `commands` | `map[int, str]` | `{1: section, 2: subsection, 3: subsubsection, 4: paragraph}` | Mapping from heading level, relative to `read.headings.anchor_level`, to LaTeX command name. |
 | `fallback_command` | `str` | `"paragraph"` | LaTeX command for heading levels beyond the `commands` map. |
 | `environments` | `map[str, str \| map]` | `{}` | Heading text mapped to a LaTeX environment: its name, or a mapping with `environment` and `title_template`. |
-| `emit_first` | `bool` | `true` | Whether the first heading appears in the body output. |
-
-A heading at `anchor_level` receives relative level 1 and maps to `commands[1]` (default `\section{}`). Each deeper level increments the relative level.
 
 ```yaml
-conversion:
-  headings:
-    anchor_level: 2
-    commands:
-      1: chapter
-      2: section
-      3: subsection
-    fallback_command: subsubsection
-    environments:
-      Abstract: abstract
-    emit_first: false
+write:
+  latex:
+    headings:
+      commands:
+        1: chapter
+        2: section
+        3: subsection
+      fallback_command: subsubsection
+      environments:
+        Abstract: abstract
 ```
 
-A mapped heading opens its environment without emitting a section command. The environment closes before the next heading, before a passthrough code block, or at the end of the document.
+A mapped heading opens its environment without emitting a section command. The environment closes before the next heading, before a raw TeX block, or at the end of the document.
 
 A heading environment takes one of two forms:
 
@@ -58,20 +181,19 @@ A heading environment takes one of two forms:
 The mapping form lets one environment print the text of each heading that opens it. In the example below, the heading `Overview` opens `\begin{summarybox}[Overview]`. Without `title_template`, the mapping form opens the environment without an argument, as the name form does.
 
 ```yaml
-conversion:
-  headings:
-    environments:
-      Abstract: abstract
-      Overview:
-        environment: summarybox
-        title_template: "[{title}]"
+write:
+  latex:
+    headings:
+      environments:
+        Abstract: abstract
+        Overview:
+          environment: summarybox
+          title_template: "[{title}]"
 ```
 
----
+### `write.latex.inline`
 
-## `inline`
-
-Controls inline formatting: bold, italic, code, line breaks, math, custom markers, and character handling.
+Controls inline formatting: bold, italic, code, line breaks, math, marked spans, and character handling.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -80,9 +202,12 @@ Controls inline formatting: bold, italic, code, line breaks, math, custom marker
 | `code_command` | `str` | `"texttt"` | LaTeX command for inline code. |
 | `line_break_command` | `str` | `"newline"` | LaTeX command for hard line breaks. |
 | `inline_math_template` | `str` | `"${content}$"` | Template wrapping inline math. |
-| `custom_markers` | `map[str, str]` | `{"==": "\\textbf{{{text}}}"}` | Map from Markdown marker to LaTeX template. `{text}` is replaced with the marked content. |
+| `marked_spans` | `map[str, str]` | `{highlight: "\\textbf{{{text}}}"}` | Name of each marked span, as `read.inline.marked_spans` declares it, mapped to its LaTeX template. `{text}` stands for the marked content. |
 | `texttt_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences inside `\texttt{}`. |
-| `character_normalization` | `list[list[str, str]]` | *(see below)* | Pairs `[source_char, replacement]` applied globally to output text. |
+| `text_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences of literal text. An empty map leaves literal text unescaped. |
+| `character_normalization` | `list[list[str, str]]` | *(see below)* | Pairs `[source_char, replacement]` applied to literal text and to raw TeX. |
+
+When the writer settings give no template to the name of a marked span, the writer writes the content of the span alone.
 
 Default `texttt_escape_map` entries:
 
@@ -99,20 +224,29 @@ Default `texttt_escape_map` entries:
 | `~` | `\textasciitilde{}` |
 | `^` | `\textasciicircum{}` |
 
+Default `text_escape_map` entries:
+
+| Character | Replacement |
+| --------- | ----------- |
+| `#` | `\#` |
+| `%` | `\%` |
+| `&` | `\&` |
+
+The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a control symbol such as `\%`, or a command such as `\url{...}` together with its bracket and brace arguments. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
+
 Default `character_normalization` entries normalize typographic Unicode characters (right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
 
 ```yaml
-conversion:
-  inline:
-    bold_command: textbf
-    custom_markers:
-      "==": "\\textbf{{{text}}}"
-    inline_math_template: "${content}$"
+write:
+  latex:
+    inline:
+      bold_command: textbf
+      marked_spans:
+        highlight: "\\hl{{{text}}}"
+      inline_math_template: "${content}$"
 ```
 
----
-
-## `links`
+### `write.latex.links`
 
 Controls how Markdown links map to LaTeX commands.
 
@@ -121,38 +255,25 @@ Controls how Markdown links map to LaTeX commands.
 | `external_link_template` | `str` | `"\\href{url}{text}"` | Template for `[text](url)` links. |
 | `url_only_template` | `str` | `"\\url{url}"` | Template for bare-URL links `[url](url)`. |
 | `autolink_template` | `str` | `"\\url{url}"` | Template for autolinks `<url>`. |
-| `internal_ref_template` | `str` | `"\\ref{{{label}}}"` | Template for `[text](#anchor)` links. |
+| `internal_ref_template` | `str` | `"\\ref{{{label}}}"` | Template for `[text](#heading)` links, whose label is built as `write.latex.labels` states. |
 
 All templates use `{url}`, `{text}`, or `{label}` as placeholders.
 
 ```yaml
-conversion:
-  links:
-    external_link_template: "\\href{url}{text}"
-    internal_ref_template: "\\ref{{{label}}}"
+write:
+  latex:
+    links:
+      external_link_template: "\\href{url}{text}"
+      internal_ref_template: "\\ref{{{label}}}"
 ```
 
----
-
-## `cross_references`
-
-Direct target tokens can produce LaTeX cross-references when their prefixes are declared. The full target, including its prefix, fills the template field `{label}`.
+### `write.latex.cross_references`
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `prefixes` | `list[str]` | `[]` | Accepted target prefixes, without the leading `@` or trailing `:`. |
-| `template` | `str` | `"\\ref{{{label}}}"` | LaTeX template for one target. |
+| `template` | `str` | `"\\ref{{{label}}}"` | LaTeX template for one target, whose full label, including its prefix, fills `{label}`. |
 
-```yaml
-conversion:
-  cross_references:
-    prefixes: [eq, fig, sec, tab]
-    template: "\\ref{{{label}}}"
-```
-
----
-
-## `citations`
+### `write.latex.citations`
 
 Controls BibTeX citation rendering.
 
@@ -164,15 +285,14 @@ Controls BibTeX citation rendering.
 | `multi_cite_separator` | `str` | `" "` | Separator between independently grouped citations. |
 
 ```yaml
-conversion:
-  citations:
-    cite_template: "\\cite{{{keys}}}"
-    cite_with_locator_template: "\\cite[{locator}]{{{keys}}}"
+write:
+  latex:
+    citations:
+      cite_template: "\\cite{{{keys}}}"
+      cite_with_locator_template: "\\cite[{locator}]{{{keys}}}"
 ```
 
----
-
-## `footnotes`
+### `write.latex.footnotes`
 
 Controls footnote rendering.
 
@@ -187,9 +307,7 @@ Text with footnote.[^1]
 [^1]: Footnote body text.
 ```
 
----
-
-## `images`
+### `write.latex.images`
 
 Controls image conversion to LaTeX figure environments.
 
@@ -200,21 +318,20 @@ Controls image conversion to LaTeX figure environments.
 | `width_unit` | `str` | `"\\htmlpx"` | LaTeX unit for width values. |
 | `include_command` | `str` | `"\\includegraphics"` | LaTeX command for including images. |
 | `block_template` | `str` | *(center environment)* | Full LaTeX block template. Placeholders: `{include_command}`, `{width}`, `{unit}`, `{path_prefix}`, `{source}`, `{path_suffix}`. |
-| `base_dir` | `str \| null` | `null` | Base directory for resolving image paths when `validate_paths` is enabled. |
-| `validate_paths` | `bool` | `false` | Emit a warning when referenced image files do not exist on disk. |
+| `base_dir` | `str \| null` | `null` | Base directory for resolving the included files when `validate_paths` is enabled. |
+| `validate_paths` | `bool` | `false` | Emit a warning when an included file, `path_prefix/source` followed by `path_suffix`, does not exist on disk. |
 
 ```yaml
-conversion:
-  images:
-    path_prefix: ./figures
-    path_suffix: .pdf
-    validate_paths: true
-    base_dir: .
+write:
+  latex:
+    images:
+      path_prefix: ./figures
+      path_suffix: .pdf
+      validate_paths: true
+      base_dir: .
 ```
 
----
-
-## `lists`
+### `write.latex.lists`
 
 Controls list environment names.
 
@@ -223,11 +340,7 @@ Controls list environment names.
 | `unordered_environment` | `str` | `"itemize"` | LaTeX environment for unordered lists. |
 | `ordered_environment` | `str` | `"enumerate"` | LaTeX environment for ordered lists. |
 
-Alias: `list` is accepted as an alternative key name for `lists`.
-
----
-
-## `code_blocks`
+### `write.latex.code_blocks`
 
 Controls fenced code block rendering.
 
@@ -235,21 +348,18 @@ Controls fenced code block rendering.
 | --- | ---- | ------- | ----------- |
 | `environment` | `str` | `"lstlisting"` | LaTeX environment wrapping code blocks. |
 | `options_template` | `str \| null` | `null` | Optional template for environment options. `{language}` is replaced with the fence language tag. |
-| `passthrough_languages` | `list[str]` | `[]` | Fence languages whose contents are emitted without an environment wrapper. |
 
-Alias: `code-blocks` is accepted as an alternative key name for `code_blocks`.
+A block in a language of `read.code_blocks.raw_tex_languages` is raw TeX, which no environment wraps.
 
 ```yaml
-conversion:
-  code_blocks:
-    environment: lstlisting
-    options_template: "language={language}"
-    passthrough_languages: [latex]
+write:
+  latex:
+    code_blocks:
+      environment: lstlisting
+      options_template: "language={language}"
 ```
 
----
-
-## `horizontal_rule`
+### `write.latex.horizontal_rule`
 
 Controls thematic-break rendering.
 
@@ -257,39 +367,36 @@ Controls thematic-break rendering.
 | --- | ---- | ------- | ----------- |
 | `template` | `str` | `"\\hrule"` | LaTeX command emitted for `---` rules. |
 
-A plain string value (instead of a mapping) is also accepted:
-
 ```yaml
-conversion:
-  horizontal_rule: "\\hrule"
+write:
+  latex:
+    horizontal_rule:
+      template: "\\hrule"
 ```
 
----
-
-## `callouts`
+### `write.latex.callouts`
 
 Controls conversion of Markdown blockquote callouts (`> [!type]`) to LaTeX environments.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `environment_map` | `map[str, str]` | `{}` | Explicit mapping from callout type to LaTeX environment name. |
+| `environment_map` | `map[str, str]` | `{}` | Explicit mapping from callout type to LaTeX environment name, looked up with the normalized type, then with the type as written. |
 | `default_environment_template` | `str` | `"{type}box"` | Fallback template for unmapped types. `{type}` expands to the normalized callout type. |
 | `title_template` | `str \| null` | `"[{title}]"` | Template for the optional argument passed to the environment. Set to `null` to suppress titles. |
 | `type_normalization` | `str` | `"lower"` | Case normalization for callout types: `"lower"`, `"upper"`, or `"none"`. |
 
 ```yaml
-conversion:
-  callouts:
-    environment_map:
-      note: notebox
-      warning: warningbox
-    default_environment_template: "{type}box"
-    title_template: "[{title}]"
+write:
+  latex:
+    callouts:
+      environment_map:
+        note: notebox
+        warning: warningbox
+      default_environment_template: "{type}box"
+      title_template: "[{title}]"
 ```
 
----
-
-## `tables`
+### `write.latex.tables`
 
 Controls table rendering.
 
@@ -308,19 +415,7 @@ Column and row spans use inline markers:
 | Span{col=2} | X |
 ```
 
----
-
-## `parsing`
-
-Controls pre-conversion parsing behavior.
-
-| Key | Type | Default | Description |
-| --- | ---- | ------- | ----------- |
-| `strip_yaml_front_matter` | `bool` | `false` | Remove YAML front matter (`---` delimited) before conversion. |
-
----
-
-## `math`
+### `write.latex.math`
 
 Controls math block rendering.
 
@@ -330,53 +425,42 @@ Controls math block rendering.
 | `label_template` | `str` | `"\\label{{{label}}}"` | LaTeX template used when a closing display delimiter carries `{#label}`. |
 
 ```yaml
-conversion:
-  math:
-    block_style: brackets
+write:
+  latex:
+    math:
+      block_style: brackets
 ```
 
----
+### `write.latex.labels`
 
-## `labels`
-
-Controls automatic heading labels and cross-reference generation.
+Controls the labels written after headings and the labels of internal links.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `auto_label_headings` | `bool` | `false` | Emit a `\label{}` after each heading. |
 | `label_template` | `str` | `"\\label{{{label}}}"` | LaTeX template for labels. |
-| `label_prefix` | `str` | `""` | Prefix prepended to generated label strings. |
-| `label_separator` | `str` | `"-"` | Separator between words in label strings. |
+| `label_prefix` | `str` | `""` | Text prepended as is to each identifier, separator included, such as `sec-`. |
+
+The reader derives an identifier from each heading, and the writer prepends `label_prefix` to the identifier to form the label. With the settings below, `## Some Section` receives `\label{sec-some-section}`, and `[see](#Some Section)` becomes `\ref{sec-some-section}`.
 
 ```yaml
-conversion:
-  labels:
-    auto_label_headings: true
-    label_prefix: sec
-    label_separator: "-"
+write:
+  latex:
+    labels:
+      auto_label_headings: true
+      label_prefix: sec-
 ```
 
-A Markdown link target like `[see](#some-section)` becomes `\ref{some-section}`.
+### `write.latex.wiki_links`
 
----
-
-## `wiki_links`
-
-Controls Obsidian-style wiki-link conversion.
+Controls the templates of wiki links, which receive the identifier of the target.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `link_template` | `str` | `"\\ref{{{label}}}"` | LaTeX template for `[[Target]]` links. |
 | `alias_template` | `str` | `"\\ref{{{label}}}"` | LaTeX template for `[[Target\|alias]]` links. |
-| `label_separator` | `str` | `"-"` | Separator between words when generating labels from note names. |
 
-```markdown
-See [[My Note]] or [[My Note|alias]].
-```
-
----
-
-## `substitutions`
+### `write.latex.substitutions`
 
 Lists regular-expression substitutions applied, in order, to the converted LaTeX of each document. Each substitution reads the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions cover a convention of the source that no other rule expresses, such as a run-in label or a citation syntax.
 
@@ -386,30 +470,42 @@ Lists regular-expression substitutions applied, in order, to the converted LaTeX
 | `replacement` | `str` | Required | Replacement string, in which `\1` or `\g<name>` refers to a group of the pattern. |
 
 ```yaml
-conversion:
-  substitutions:
-    - pattern: '(?m)^\\textbf\{(.+?)\.\}\s*'
-      replacement: '\\lead{\1} '
+write:
+  latex:
+    substitutions:
+      - pattern: '(?m)^\\textbf\{(.+?)\.\}\s*'
+        replacement: '\\lead{\1} '
 ```
 
 A chapter that declares `substitutions` replaces the global list, since lists are not merged. An invalid pattern stops the conversion before any file is written.
 
 ---
 
-## Spec-Level Font Settings
+### `write.latex.assembly`
 
-Three font keys sit at the spec top level (outside `conversion`) and affect template assembly:
+Controls the main LaTeX file, which inputs the chapter files into a template. This group belongs to the spec alone. When a chapter or a settings file of `convert-file` sets it, the conversion stops with an error.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `document_font` | `str` | `"\\renewcommand{\\familydefault}{\\sfdefault}"` | LaTeX command setting the default document font. |
-| `callout_title_font` | `str` | `"\\sffamily\\bfseries"` | LaTeX font command for callout title text. |
-| `callout_body_font` | `str` | `"\\sffamily"` | LaTeX font command for callout body text. |
+| `template` | `str` | none | Path, relative to the spec folder, of a LaTeX template that contains the `{{content}}` placeholder. |
+| `main_output` | `str` | `<output_dir>/main.tex` when `template` is set | Path of the main file, relative to `output_dir`. |
+| `bibliography` | `str \| list` | none | Bibliography snippet inserted as `{{bibliography}}`. A list of strings is joined by newlines. |
+| `template_vars` | `map` | `{}` | Extra key-value pairs available as `{{key}}` placeholders. |
+| `document_font` | `str` | `"\\renewcommand{\\familydefault}{\\sfdefault}"` | LaTeX command setting the default document font, inserted as `{{document_font}}`. |
+| `callout_title_font` | `str` | `"\\sffamily\\bfseries"` | LaTeX font command for callout title text, inserted as `{{callout_title_font}}`. |
+| `callout_body_font` | `str` | `"\\sffamily"` | LaTeX font command for callout body text, inserted as `{{callout_body_font}}`. |
+
+The spec-level keys `title`, `author` and `date` describe the document, not its LaTeX form, so they stay outside `write`. The template receives them as `{{title}}`, `{{author}}` and `{{date}}`.
 
 ```yaml
-document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
-callout_title_font: "\\sffamily\\bfseries"
-callout_body_font: "\\sffamily"
+title: Lecture Notes
+write:
+  latex:
+    assembly:
+      template: ./templates/main.tex
+      main_output: main.tex
+      bibliography: "\\bibliography{refs}"
+      document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
 ```
 
 Loretex ships a default callouts style file and icons under `loretex/latex/`. The `loretex-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).

@@ -22,14 +22,14 @@ Convert a single Markdown file to LaTeX.
 ```sh
 loretex convert-file notes.md
 loretex convert-file notes.md --output notes.tex
-loretex convert-file notes.md --config rules.yaml --anchor 2
+loretex convert-file notes.md --config settings.yaml --anchor 2
 ```
 
 | Option | Short | Description | Default |
 | ------ | ----- | ----------- | ------- |
 | `--output PATH` | `-o` | Write output to a file instead of stdout. | stdout |
-| `--config PATH` | `-c` | YAML file with conversion rules (same schema as the `conversion` block in a spec). | none |
-| `--anchor INT` | `-a` | Markdown heading level mapped to `\section{}`. Ignored when the config file already sets `headings.anchor_level`. | `1` |
+| `--config PATH` | `-c` | YAML settings file with the blocks `read` and `write`, as in a spec. | none |
+| `--anchor INT` | `-a` | Markdown heading level read as the top section. Overrides `read.headings.anchor_level` of the settings file. | the settings file, else `1` |
 | `--force` | | Overwrite an input of the conversion if `--output` names it. | off |
 
 ### `loretex convert`

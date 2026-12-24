@@ -1,6 +1,8 @@
 """Conversion engine public API."""
 
-from .config import ConversionConfig, has_anchor_override
+from .config import ConversionConfig
+from .latex_config import LaTeXConfig
+from .read_config import ReadConfig
 from .engine import ConversionResult, MarkdownToLaTeXConverter, convert_string
 from .exceptions import (
     ConversionError,
@@ -15,7 +17,7 @@ from .exceptions import (
     ParsingError,
 )
 from .generator import LaTeXGenerator
-from .inline import InlineTransformer
+from .inline_parser import InlineParser
 from .registry import (
     TransformRegistry,
     clear_transforms,
@@ -29,60 +31,95 @@ from .registry import (
 )
 from .nodes import (
     Callout,
+    Citation,
+    CitationEntry,
+    Code,
     CodeBlock,
+    CrossReference,
     Document,
+    Emphasis,
+    Footnote,
     HorizontalRule,
     Image,
+    Inline,
+    LineBreak,
+    Link,
     List,
     ListItem,
+    MarkedSpan,
+    Math,
     MathBlock,
     Node,
     NodeVisitor,
     Paragraph,
+    RawBlock,
+    RawInline,
     Section,
+    Strong,
     Table,
+    TableCell,
+    Text,
+    WikiLink,
 )
 from .parser import MarkdownParser
 from .transforms import Transform, apply_transforms
 
 __all__ = [
     "Callout",
+    "Citation",
+    "CitationEntry",
+    "Code",
     "CodeBlock",
     "ConversionConfig",
     "ConversionError",
     "ConversionResult",
+    "CrossReference",
     "Document",
+    "Emphasis",
+    "Footnote",
     "HorizontalRule",
     "Image",
-    "InlineTransformer",
+    "Inline",
+    "InlineParser",
     "InvalidCalloutError",
     "InvalidCodeFenceError",
     "InvalidHeadingError",
     "InvalidImageError",
     "InvalidListError",
     "InvalidMathBlockError",
+    "LaTeXConfig",
     "LaTeXGenerator",
+    "LineBreak",
+    "Link",
     "List",
     "ListItem",
     "LoretexError",
     "MarkdownParser",
     "MarkdownToLaTeXConverter",
+    "MarkedSpan",
+    "Math",
     "MathBlock",
     "Node",
     "NodeVisitor",
     "OverwriteError",
     "Paragraph",
     "ParsingError",
+    "RawBlock",
+    "RawInline",
+    "ReadConfig",
     "Section",
+    "Strong",
     "Table",
+    "TableCell",
+    "Text",
     "Transform",
     "TransformRegistry",
+    "WikiLink",
     "apply_transforms",
     "clear_transforms",
     "convert_string",
     "get_default_registry",
     "get_transform",
-    "has_anchor_override",
     "list_transforms",
     "register_transform",
     "resolve_transforms",

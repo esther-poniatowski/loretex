@@ -36,7 +36,7 @@ def test_cli_runs_on_spec(tmp_path):
     the file without errors.
     """
     spec_file = tmp_path / "spec.yml"
-    spec_file.write_text("output_dir: ./out\nanchor_level: 1\nchapters: []")
+    spec_file.write_text("output_dir: ./out\nread:\n  headings:\n    anchor_level: 1\nchapters: []")
     result = runner.invoke(app, ["convert", "--spec", str(spec_file)])
     assert result.exit_code == 0
 
@@ -110,11 +110,11 @@ def test_cli_convert_file_refuses_to_overwrite_its_input(tmp_path):
 
 def test_cli_convert_file_refuses_to_overwrite_its_config(tmp_path):
     """
-    Test that an output naming the conversion config is refused without `--force`.
+    Test that an output naming the settings file is refused without `--force`.
     """
     input_file = tmp_path / "input.md"
     input_file.write_text("# Hello", encoding="utf-8")
-    config = tmp_path / "rules.yml"
+    config = tmp_path / "settings.yml"
     config.write_text("{}\n", encoding="utf-8")
     result = runner.invoke(
         app, ["convert-file", str(input_file), "--config", str(config), "--output", str(config)]

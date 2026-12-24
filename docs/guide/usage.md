@@ -18,10 +18,10 @@ Write the result to a file:
 loretex convert-file notes.md --output notes.tex
 ```
 
-Pass a YAML config and set the anchor level:
+Pass a YAML settings file and set the anchor level:
 
 ```sh
-loretex convert-file notes.md --config rules.yaml --anchor 2
+loretex convert-file notes.md --config settings.yaml --anchor 2
 ```
 
 ## Spec-Based Conversion
@@ -30,7 +30,9 @@ A YAML spec defines the document structure, input/output paths, and conversion p
 
 ```yaml
 output_dir: ./tex
-anchor_level: 1
+read:
+  headings:
+    anchor_level: 1
 chapters:
   - file: notes/intro.md
   - file: notes/chapter1.md
@@ -47,19 +49,12 @@ The paths written in a spec are relative to the folder of the spec, not to the c
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `output_dir` | `str` | `"./tex"` | Directory for generated `.tex` files. |
-| `anchor_level` | `int` | `1` | Default heading level mapped to `\section{}`. |
 | `chapters` | `list` | `[]` | List of chapter entries (see below). |
-| `conversion` | `map` | `{}` | Global conversion rules. Alias: `rules`. See [Configuration](configuration.md). |
-| `template` | `str` | none | Path to a LaTeX template file containing the `{{content}}` placeholder. |
-| `main_output` | `str` | none | Path for the assembled main `.tex` file. Defaults to `<output_dir>/main.tex` when `template` is set. |
+| `read` | `map` | `{}` | Reader settings of every chapter. See [Configuration](configuration.md). |
+| `write` | `map` | `{}` | Writer settings of every chapter under `write.latex`, and the main file under `write.latex.assembly`. See [Configuration](configuration.md). |
 | `title` | `str` | none | Document title, available in templates as `{{title}}`. |
 | `author` | `str` | none | Document author, available in templates as `{{author}}`. |
 | `date` | `str` | none | Document date, available in templates as `{{date}}`. |
-| `bibliography` | `str \| list` | none | Bibliography snippet inserted into templates as `{{bibliography}}`. Accepts a string or a list of strings (joined by newlines). |
-| `template_vars` | `map` | `{}` | Extra key-value pairs available as `{{key}}` placeholders in templates. |
-| `document_font` | `str` | `"\\renewcommand{\\familydefault}{\\sfdefault}"` | LaTeX command setting the default document font. |
-| `callout_title_font` | `str` | `"\\sffamily\\bfseries"` | LaTeX font command for callout titles. |
-| `callout_body_font` | `str` | `"\\sffamily"` | LaTeX font command for callout body text. |
 
 ### Chapter Entry Keys
 
@@ -68,25 +63,26 @@ Each entry in `chapters` accepts:
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `file` | `str` | Required | Path to the source Markdown file. |
-| `anchor_level` | `int` | spec-level `anchor_level` | Heading level mapped to `\section{}` for this chapter. |
 | `output` | `str` | derived from `file` | Custom output path relative to `output_dir`. When omitted, the output filename mirrors the source path with a `.tex` extension. |
 | `title` | `map` | none | Declares an auxiliary title file through required `output` and `template` fields. The template must contain `{title}`. |
-| `conversion` | `map` | `{}` | Per-chapter conversion rule overrides (same schema as the spec-level `conversion` block). Aliases: `options`, `rules`. |
+| `read` | `map` | `{}` | Reader settings of this chapter. They override the spec-level `read` block key by key. |
+| `write` | `map` | `{}` | Writer settings of this chapter. They override the spec-level `write` block key by key. |
 
 ```yaml
 chapters:
   - file: notes/intro.md
-    anchor_level: 2
     output: intro.tex
     title:
       output: intro-title.tex
       template: "\\title{{{title}}}\n"
-    conversion:
+    read:
       headings:
         anchor_level: 2
-      callouts:
-        environment_map:
-          note: notebox
+    write:
+      latex:
+        callouts:
+          environment_map:
+            note: notebox
 ```
 
 Title files are auxiliary outputs. Template assembly adds only chapter outputs to the generated `\input{...}` sequence.
@@ -95,38 +91,43 @@ Loretex converts every chapter and renders every declared output before changing
 
 ## Template Assembly
 
-Adding `template` and `main_output` to the spec generates a `main.tex` file with `\input{...}` statements for each chapter:
+Adding `template` to the group `write.latex.assembly` generates a main file with `\input{...}` statements for each chapter. [Configuration](configuration.md) lists the keys of the group.
 
 ```yaml
 output_dir: ./tex
-template: ./templates/main.tex
-main_output: ./tex/main.tex
 title: "Lecture Notes"
 author: "J. Doe"
 date: "2025"
-bibliography: "\\bibliography{refs}"
+write:
+  latex:
+    assembly:
+      template: ./templates/main.tex
+      main_output: main.tex
+      bibliography: "\\bibliography{refs}"
 chapters:
   - file: notes/intro.md
 ```
 
-The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `template_vars` are also replaced.
+The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `write.latex.assembly.template_vars` are also replaced.
 
 An example template ships at `config/template.tex`.
 
 ## Per-Chapter Overrides
 
-Conversion rules set at the spec level apply globally. Per-chapter `conversion` blocks override specific keys without replacing the entire configuration:
+Settings of the spec-level blocks `read` and `write` apply to every chapter. The blocks of a chapter override specific keys without replacing the entire configuration:
 
 ```yaml
-conversion:
+read:
   headings:
     anchor_level: 1
-  callouts:
-    environment_map:
-      note: notebox
+write:
+  latex:
+    callouts:
+      environment_map:
+        note: notebox
 chapters:
   - file: notes/intro.md
-    conversion:
+    read:
       headings:
         anchor_level: 2
 ```
@@ -139,19 +140,20 @@ User-defined transforms register in the transform registry and apply during conv
 from loretex.conversion import (
     Document,
     Paragraph,
+    Text,
     register_transform,
     MarkdownToLaTeXConverter,
 )
 
 def add_notice(doc: Document) -> Document:
-    return Document(children=[Paragraph("NOTICE")] + doc.children)
+    return Document(children=[Paragraph([Text("NOTICE")])] + doc.children)
 
 register_transform("notice", add_notice)
 converter = MarkdownToLaTeXConverter(transform_names=["notice"])
 latex = converter.convert_string("# Title")
 ```
 
-A transform is any callable that accepts a `Document` and returns a new `Document`. The `register_transform` function stores the callable by name in the global `TransformRegistry`. The converter resolves names to callables at construction time.
+A transform is any callable that accepts a `Document` and returns a new `Document`. The blocks of a document hold inline nodes, not Markdown, so a transform builds the content of a new block from nodes such as `Text`, `Strong` and `Link`. The `register_transform` function stores the callable by name in the global `TransformRegistry`. The converter resolves names to callables at construction time.
 
 ## Python API
 

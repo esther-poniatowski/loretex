@@ -26,7 +26,6 @@ from loretex.conversion import (
     OverwriteError,
     Transform,
 )
-from loretex.conversion.config import has_anchor_override
 from loretex.pipeline import AssemblyPlan, render_assembly
 from loretex.utils.io import load_yaml_spec
 
@@ -185,22 +184,14 @@ def _convert_chapters(
     params: SpecParams,
 ) -> tuple[list[PlannedOutput], list[Path], list[Path]]:
     """Render every chapter and title fragment without changing output files."""
-    base_config = ConversionConfig.from_dict(params.conversion)
-    if not has_anchor_override(params.conversion):
-        base_config = base_config.with_overrides(
-            {"headings": {"anchor_level": params.anchor_level}}
-        )
-    converter = MarkdownToLaTeXConverter(config=base_config)
+    converter = MarkdownToLaTeXConverter(config=ConversionConfig.from_dict(params.settings))
 
     planned: list[PlannedOutput] = []
     chapter_outputs: list[Path] = []
     auxiliary_outputs: list[Path] = []
     for chapter in params.chapters:
         markdown_text = chapter.md_path.read_text(encoding="utf-8")
-        overrides = chapter.options or {}
-        if chapter.local_anchor is not None and not has_anchor_override(overrides):
-            overrides = _apply_anchor_override(overrides, chapter.local_anchor)
-        result = converter.convert_result(markdown_text, overrides)
+        result = converter.convert_result(markdown_text, chapter.settings)
         planned.append(PlannedOutput(chapter.tex_output, result.latex))
         chapter_outputs.append(chapter.tex_output)
         if chapter.title is not None:
@@ -330,16 +321,3 @@ def _coerce_config(
     if isinstance(config, ConversionConfig):
         return config
     return ConversionConfig.from_dict(config)
-
-
-def _apply_anchor_override(overrides: Mapping[str, object], anchor_level: int) -> dict[str, object]:
-    """Return the overrides with the anchor level added, unless they already set one."""
-    updated = dict(overrides)
-    headings = updated.get("headings")
-    if isinstance(headings, Mapping):
-        headings = dict(headings)
-    else:
-        headings = {}
-    headings.setdefault("anchor_level", anchor_level)
-    updated["headings"] = headings
-    return updated

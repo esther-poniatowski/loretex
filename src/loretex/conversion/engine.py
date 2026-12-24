@@ -8,8 +8,6 @@ from typing import Mapping
 
 from .config import ConversionConfig
 from .generator import LaTeXGenerator
-from .inline import InlineTransformer
-from .nodes import Section
 from .parser import MarkdownParser
 from .registry import TransformRegistry, get_default_registry
 from .transforms import Transform, apply_transforms
@@ -37,7 +35,7 @@ class MarkdownToLaTeXConverter:
     ) -> None:
         self._config = config or ConversionConfig()
         self._parser = parser or MarkdownParser()
-        self._generator = generator or LaTeXGenerator(self._config)
+        self._generator = generator or LaTeXGenerator(self._config.latex)
         self._transform_registry = transform_registry or get_default_registry()
         self._transforms = transforms or []
         if transform_names:
@@ -73,26 +71,19 @@ class MarkdownToLaTeXConverter:
             config = self._config.with_overrides(overrides)
         else:
             config = self._config
-        if config.parsing.strip_yaml_front_matter:
+        if config.read.parsing.strip_yaml_front_matter:
             source = _strip_yaml_front_matter(source)
         source, footnotes = _extract_footnotes(source)
-        if overrides or footnotes:
-            inline_transformer = InlineTransformer(config, footnotes)
-            generator = LaTeXGenerator(config, inline_transformer=inline_transformer)
-        else:
-            generator = self._generator
-        ast = self._parser.parse(source)
+        generator = LaTeXGenerator(config.latex) if overrides else self._generator
+        ast = self._parser.parse(source, config.read, footnotes)
+        # The title comes from the source as read, so that a transform that rebuilds the
+        # document keeps it.
+        title = ast.title
         if self._transforms:
             ast = apply_transforms(ast, self._transforms)
-        first_section = next(
-            (child for child in ast.children if isinstance(child, Section)),
-            None,
-        )
-        first_heading = (
-            generator.render_inline(first_section.title) if first_section is not None else None
-        )
+        first_heading = generator.render_inlines(title) if title is not None else None
         latex = ast.accept(generator)
-        for substitution in config.substitutions:
+        for substitution in config.latex.substitutions:
             latex = re.sub(substitution.pattern, substitution.replacement, latex)
         return ConversionResult(latex=latex, first_heading=first_heading)
 

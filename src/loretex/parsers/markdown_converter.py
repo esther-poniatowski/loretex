@@ -10,11 +10,10 @@ implementation.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any, Dict
 
 from loretex.api import convert_string
-from loretex.conversion.config import has_anchor_override
+from loretex.conversion._settings import deep_merge
 
 
 def convert_markdown_to_latex(
@@ -33,7 +32,8 @@ def convert_markdown_to_latex(
         Heading level in Markdown to be mapped to \\section{}. Lower headings are mapped
         accordingly.
     options : dict, optional
-        Additional conversion options (e.g., callout environments, custom macros).
+        Reader and writer settings: the blocks ``read`` and ``write`` of a spec. Their
+        ``read.headings.anchor_level`` takes precedence over ``anchor_level``.
 
     Returns
     -------
@@ -41,18 +41,5 @@ def convert_markdown_to_latex(
         LaTeX-formatted output string.
     """
 
-    conversion_data = _extract_conversion_options(options)
-    overrides: dict[str, object] | None = None
-    if anchor_level is not None and not has_anchor_override(conversion_data):
-        overrides = {"headings": {"anchor_level": anchor_level}}
-    return convert_string(markdown_text, config=conversion_data, overrides=overrides)
-
-
-def _extract_conversion_options(options: Dict[str, Any] | None) -> Mapping[str, object]:
-    """Return the section `conversion` or `rules` of the options, else the options themselves."""
-    if isinstance(options, Mapping):
-        if "conversion" in options:
-            return options.get("conversion") or {}
-        if "rules" in options:
-            return options.get("rules") or {}
-    return options or {}
+    settings = deep_merge({"read": {"headings": {"anchor_level": anchor_level}}}, options or {})
+    return convert_string(markdown_text, config=settings)

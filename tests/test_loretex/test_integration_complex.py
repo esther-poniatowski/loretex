@@ -23,8 +23,9 @@ def _write_temp_spec(
 ) -> Path:
     spec = yaml.safe_load(spec_template.read_text(encoding="utf-8"))
     spec["output_dir"] = str(output_dir)
-    spec["template"] = str(template_path)
-    spec["main_output"] = str(main_output)
+    assembly = spec.setdefault("write", {}).setdefault("latex", {}).setdefault("assembly", {})
+    assembly["template"] = str(template_path)
+    assembly["main_output"] = str(main_output)
     chapters = spec.get("chapters") or []
     updated_chapters = []
     for chapter in chapters:

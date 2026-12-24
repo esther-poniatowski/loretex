@@ -23,7 +23,9 @@ latex = convert_string("# Title\n\nSome **bold** text.")
 ```yaml
 # spec.yml
 output_dir: ./tex
-anchor_level: 1
+read:
+  headings:
+    anchor_level: 1
 chapters:
   - file: notes/intro.md
   - file: notes/chapter1.md
@@ -49,8 +51,11 @@ Spec file:
 
 ```yaml
 output_dir: ./tex
-template: ./templates/main.tex
-main_output: ./tex/main.tex
+write:
+  latex:
+    assembly:
+      template: ./templates/main.tex
+      main_output: main.tex
 chapters:
   - file: notes/intro.md
 ```
@@ -75,49 +80,57 @@ Template:
 Spec:
 
 ```yaml
-template: ./templates/main.tex
-main_output: ./tex/main.tex
 output_dir: ./tex
 
 title: My Document
 author: Me
 date: 2026-02-03
-bibliography: "\\bibliography{refs}"
+
+write:
+  latex:
+    assembly:
+      template: ./templates/main.tex
+      main_output: main.tex
+      bibliography: "\\bibliography{refs}"
 
 chapters:
   - file: notes/intro.md
 ```
 
-## 5. Conversion Rules (Global + Per Chapter)
+## 5. Reader and Writer Settings (Global + Per Chapter)
 
 ```yaml
 output_dir: ./tex
-conversion:
+read:
   headings:
     anchor_level: 1
-  callouts:
-    environment_map:
-      note: notebox
+write:
+  latex:
+    callouts:
+      environment_map:
+        note: notebox
 chapters:
   - file: notes/intro.md
-    conversion:
+    read:
       headings:
         anchor_level: 2
 ```
 
 ## 6. Callouts + Fonts
 
-Spec (top-level):
+Spec:
 
 ```yaml
-document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
-callout_title_font: "\\sffamily\\bfseries"
-callout_body_font: "\\sffamily"
-conversion:
-  callouts:
-    environment_map:
-      note: notebox
-      warning: warningbox
+write:
+  latex:
+    assembly:
+      document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
+      callout_title_font: "\\sffamily\\bfseries"
+      callout_body_font: "\\sffamily"
+    callouts:
+      environment_map:
+        note: notebox
+        warning: warningbox
 ```
 
 Ensure `loretex-callouts.sty` and its `icons/` folder are available to LaTeX at compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
@@ -125,10 +138,11 @@ Ensure `loretex-callouts.sty` and its `icons/` folder are available to LaTeX at 
 ## 7. Headings & Labels
 
 ```yaml
-conversion:
-  labels:
-    auto_label_headings: true
-    label_prefix: sec
+write:
+  latex:
+    labels:
+      auto_label_headings: true
+      label_prefix: sec-
 ```
 
 ```markdown
@@ -185,10 +199,11 @@ Produces:
 Config:
 
 ```yaml
-conversion:
-  citations:
-    cite_template: "\\cite{{{keys}}}"
-    cite_with_locator_template: "\\cite[{locator}]{{{keys}}}"
+write:
+  latex:
+    citations:
+      cite_template: "\\cite{{{keys}}}"
+      cite_with_locator_template: "\\cite[{locator}]{{{keys}}}"
 ```
 
 ## 11. Footnotes
@@ -228,9 +243,10 @@ $$
 With config:
 
 ```yaml
-conversion:
-  math:
-    block_style: brackets
+write:
+  latex:
+    math:
+      block_style: brackets
 ```
 
 Produces:
@@ -239,7 +255,7 @@ Produces:
 \[E = mc^2\]
 ```
 
-## 14. Inline Math & Custom Markers
+## 14. Inline Math & Marked Spans
 
 Inline math is preserved and not altered by inline formatting:
 
@@ -247,13 +263,18 @@ Inline math is preserved and not altered by inline formatting:
 Inline math $a_b + c$ stays as-is.
 ```
 
-Custom markers can be configured (e.g., `==...==`):
+Marked spans are declared by name in the reader settings, and each name receives a template in the writer settings (the default declares `==...==` as `highlight`):
 
 ```yaml
-conversion:
+read:
   inline:
-    custom_markers:
-      "==": "\\textbf{{{text}}}"
+    marked_spans:
+      highlight: "=="
+write:
+  latex:
+    inline:
+      marked_spans:
+        highlight: "\\textbf{{{text}}}"
 ```
 
 Markdown:
@@ -277,8 +298,10 @@ This is \textbf{important}.
 Config:
 
 ```yaml
-conversion:
-  horizontal_rule: "\\hrule"
+write:
+  latex:
+    horizontal_rule:
+      template: "\\hrule"
 ```
 
 Produces:
@@ -318,11 +341,17 @@ Produces:
 ## 18. Transforms (Plugin Hook)
 
 ```python
-from loretex.conversion import Document, Paragraph, register_transform, MarkdownToLaTeXConverter
+from loretex.conversion import (
+    Document,
+    Paragraph,
+    Text,
+    register_transform,
+    MarkdownToLaTeXConverter,
+)
 
 
 def add_notice(doc: Document) -> Document:
-    return Document(children=[Paragraph("NOTICE")] + doc.children)
+    return Document(children=[Paragraph([Text("NOTICE")])] + doc.children)
 
 register_transform("notice", add_notice)
 converter = MarkdownToLaTeXConverter(transform_names=["notice"])
@@ -332,10 +361,11 @@ latex = converter.convert_string("# Title")
 ## 19. Image Validation Warnings
 
 ```yaml
-conversion:
-  images:
-    validate_paths: true
-    base_dir: .
+write:
+  latex:
+    images:
+      validate_paths: true
+      base_dir: .
 ```
 
 If an image is missing, a warning is emitted at conversion time.

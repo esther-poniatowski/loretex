@@ -21,8 +21,11 @@ def test_convert_spec_with_template(tmp_path: Path) -> None:
         "\n".join(
             [
                 f"output_dir: {output_dir}",
-                f"template: {template}",
-                f"main_output: {main_output}",
+                "write:",
+                "  latex:",
+                "    assembly:",
+                f"      template: {template}",
+                f"      main_output: {main_output}",
                 "chapters:",
                 f"  - file: {chapter_md}",
             ]

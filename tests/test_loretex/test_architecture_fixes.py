@@ -14,7 +14,7 @@ from loretex.conversion import (
 
 
 def test_conversion_config_rejects_unknown_keys() -> None:
-    with pytest.raises(ValueError, match="Unknown conversion key"):
+    with pytest.raises(ValueError, match="Unknown settings key"):
         ConversionConfig.from_dict({"unknown_section": {"value": 1}})
 
 
@@ -38,8 +38,11 @@ def test_convert_spec_preserves_relative_chapter_layout(tmp_path: Path) -> None:
         "\n".join(
             [
                 "output_dir: ./tex",
-                "template: ./main.tex",
-                "main_output: main.tex",
+                "write:",
+                "  latex:",
+                "    assembly:",
+                "      template: ./main.tex",
+                "      main_output: main.tex",
                 "chapters:",
                 "  - file: chapters/part1/intro.md",
             ]
@@ -66,9 +69,9 @@ def test_converter_uses_explicit_transform_registry() -> None:
     registry = TransformRegistry()
 
     def add_notice(doc):
-        from loretex.conversion import Document, Paragraph
+        from loretex.conversion import Document, Paragraph, Text
 
-        return Document(children=[Paragraph("NOTICE")] + doc.children)
+        return Document(children=[Paragraph([Text("NOTICE")])] + doc.children)
 
     registry.register("notice", add_notice)
     converter = MarkdownToLaTeXConverter(transform_names=["notice"], transform_registry=registry)

@@ -47,18 +47,16 @@ class Chapter:
         Path to the source Markdown file.
     tex_output : Path
         Path to the output LaTeX file to be written.
-    local_anchor : int
-        Heading level to be mapped to `\\section{}` in LaTeX.
-    options : dict
-        Conversion rule overrides for this chapter.
+    settings : dict
+        Overrides of the reader and writer settings for this chapter: its blocks ``read`` and
+        ``write``.
     title : TitleOutput | None
         Optional title fragment written apart from the chapter body.
     """
 
     md_path: Path
     tex_output: Path
-    local_anchor: int
-    options: dict
+    settings: dict
     title: TitleOutput | None
 
     @classmethod
@@ -66,7 +64,6 @@ class Chapter:
         cls,
         chapter_dict: dict,
         output_dir: Path,
-        default_anchor: int,
         *,
         base_dir: Path | None = None,
     ):
@@ -79,8 +76,6 @@ class Chapter:
             Dictionary describing the chapter entry in the specification.
         output_dir : Path
             Output directory for generated LaTeX files.
-        default_anchor : int
-            Default anchor level to use if not specified in the entry.
 
         Returns
         -------
@@ -91,33 +86,14 @@ class Chapter:
             raise SpecValidationError("Chapter entries must be dictionaries.")
         if "file" not in chapter_dict or not isinstance(chapter_dict["file"], str):
             raise SpecValidationError("Each chapter requires a string 'file' path.")
-        allowed_keys = {
-            "file",
-            "anchor_level",
-            "conversion",
-            "options",
-            "rules",
-            "output",
-            "title",
-        }
+        allowed_keys = {"file", "read", "write", "output", "title"}
         unknown = sorted(key for key in chapter_dict if key not in allowed_keys)
         if unknown:
             raise SpecValidationError(f"Unknown chapter key(s): {', '.join(unknown)}")
 
         source_ref = Path(chapter_dict["file"])
         md = _resolve_spec_path(source_ref, base_dir)
-        options = chapter_dict.get("conversion")
-        if options is None:
-            options = chapter_dict.get("options")
-        if options is None:
-            options = chapter_dict.get("rules")
-        if options is None:
-            options = {}
-        if not isinstance(options, dict):
-            raise SpecValidationError("Chapter conversion options must be a dictionary.")
-        local_anchor = chapter_dict.get("anchor_level", default_anchor)
-        if not isinstance(local_anchor, int):
-            raise SpecValidationError("Chapter anchor_level must be an integer.")
+        settings = _settings_blocks(chapter_dict, "Chapter")
         output_ref = chapter_dict.get("output")
         if output_ref is not None and not isinstance(output_ref, str):
             raise SpecValidationError("Chapter output must be a string path.")
@@ -155,8 +131,7 @@ class Chapter:
         return cls(
             md_path=md,
             tex_output=tex_output,
-            local_anchor=local_anchor,
-            options=options,
+            settings=settings,
             title=title,
         )
 
@@ -170,12 +145,10 @@ class SpecParams:
     ----------
     output_dir : Path
         Directory to write all LaTeX output files.
-    anchor_level : int
-        Default anchor level for heading conversion.
     chapters : List[Chapter]
         List of Chapter objects to be processed.
-    conversion : dict
-        Global conversion rule overrides.
+    settings : dict
+        Reader and writer settings of every chapter: the blocks ``read`` and ``write``.
     template_path : Path | None
         Path to a LaTeX template file containing the {{content}} placeholder.
     main_output : Path | None
@@ -200,9 +173,8 @@ class SpecParams:
     """
 
     output_dir: Path
-    anchor_level: int
     chapters: List[Chapter]
-    conversion: dict
+    settings: dict
     template_path: Path | None
     main_output: Path | None
     template_vars: dict
@@ -234,20 +206,12 @@ class SpecParams:
 
         allowed_keys = {
             "output_dir",
-            "anchor_level",
             "chapters",
-            "conversion",
-            "rules",
-            "template",
-            "main_output",
-            "template_vars",
-            "bibliography",
+            "read",
+            "write",
             "title",
             "author",
             "date",
-            "callout_title_font",
-            "callout_body_font",
-            "document_font",
         }
         unknown_keys = sorted(key for key in spec if key not in allowed_keys)
         if unknown_keys:
@@ -257,32 +221,24 @@ class SpecParams:
         if not isinstance(output_dir_raw, str):
             raise SpecValidationError("output_dir must be a string.")
         output_dir = _resolve_spec_path(Path(output_dir_raw), base_dir)
-        anchor_level = spec.get("anchor_level", 1)
-        if not isinstance(anchor_level, int):
-            raise SpecValidationError("anchor_level must be an integer.")
-        conversion = spec.get("conversion")
-        if conversion is None:
-            conversion = spec.get("rules")
-        if conversion is None:
-            conversion = {}
-        if not isinstance(conversion, dict):
-            raise SpecValidationError("Spec conversion rules must be a dictionary.")
-        template_path = spec.get("template")
+        settings = _settings_blocks(spec, "Spec")
+        assembly = _pop_assembly(settings)
+        template_path = assembly.get("template")
         if template_path is not None:
             if not isinstance(template_path, str):
                 raise SpecValidationError("template must be a string path.")
             template_path = _resolve_spec_path(Path(template_path), base_dir)
             if not template_path.exists():
                 raise SpecValidationError(f"template not found: {template_path}")
-        main_output = spec.get("main_output")
+        main_output = assembly.get("main_output")
         if main_output is not None:
             if not isinstance(main_output, str):
                 raise SpecValidationError("main_output must be a string path.")
             main_output = _resolve_output_path(Path(main_output), output_dir)
-        template_vars = spec.get("template_vars") or {}
+        template_vars = assembly.get("template_vars") or {}
         if not isinstance(template_vars, dict):
             raise SpecValidationError("template_vars must be a dictionary.")
-        bibliography = spec.get("bibliography")
+        bibliography = assembly.get("bibliography")
         if isinstance(bibliography, list):
             bibliography = "\n".join(str(item) for item in bibliography)
         if bibliography is not None and not isinstance(bibliography, str):
@@ -290,9 +246,9 @@ class SpecParams:
         title = spec.get("title")
         author = spec.get("author")
         date = spec.get("date")
-        callout_title_font = spec.get("callout_title_font")
-        callout_body_font = spec.get("callout_body_font")
-        document_font = spec.get("document_font")
+        callout_title_font = assembly.get("callout_title_font")
+        callout_body_font = assembly.get("callout_body_font")
+        document_font = assembly.get("document_font")
         for label, value in (
             ("title", title),
             ("author", author),
@@ -307,14 +263,13 @@ class SpecParams:
         if not isinstance(chapters_raw, list):
             raise SpecValidationError("chapters must be a list.")
         chapters = [
-            Chapter.from_dict(ch, output_dir, anchor_level, base_dir=base_dir)
+            Chapter.from_dict(ch, output_dir, base_dir=base_dir)
             for ch in chapters_raw
         ]
         return cls(
             output_dir=output_dir,
-            anchor_level=anchor_level,
             chapters=chapters,
-            conversion=conversion,
+            settings=settings,
             template_path=template_path,
             main_output=main_output,
             template_vars=template_vars,
@@ -326,6 +281,69 @@ class SpecParams:
             callout_body_font=callout_body_font,
             document_font=document_font,
         )
+
+
+ASSEMBLY_KEYS = frozenset(
+    {
+        "template",
+        "main_output",
+        "template_vars",
+        "bibliography",
+        "document_font",
+        "callout_title_font",
+        "callout_body_font",
+    }
+)
+"""Keys of the group ``write.latex.assembly``, which only the main LaTeX file uses."""
+
+
+def _pop_assembly(settings: dict) -> dict:
+    """Remove the group ``write.latex.assembly`` from the spec settings and return it.
+
+    The group belongs to the spec alone: the settings of a chapter, which convert one source,
+    reject it as an unknown group.
+
+    Raises
+    ------
+    SpecValidationError
+        If the group is not a mapping or holds an unknown key.
+    """
+    write = settings.get("write")
+    if not isinstance(write, dict):
+        return {}
+    latex = write.get("latex")
+    if not isinstance(latex, dict) or "assembly" not in latex:
+        return {}
+    latex = dict(latex)
+    assembly = latex.pop("assembly") or {}
+    settings["write"] = {**write, "latex": latex}
+    if not isinstance(assembly, dict):
+        raise SpecValidationError("write.latex.assembly must be a dictionary.")
+    unknown = sorted(key for key in assembly if key not in ASSEMBLY_KEYS)
+    if unknown:
+        raise SpecValidationError(
+            f"Unknown write.latex.assembly key(s): {', '.join(unknown)}"
+        )
+    return assembly
+
+
+def _settings_blocks(data: dict, owner: str) -> dict:
+    """Return the blocks ``read`` and ``write`` of a spec or of a chapter, when present.
+
+    Raises
+    ------
+    SpecValidationError
+        If a block is not a mapping.
+    """
+    settings = {}
+    for block in ("read", "write"):
+        value = data.get(block)
+        if value is None:
+            continue
+        if not isinstance(value, dict):
+            raise SpecValidationError(f"{owner} block '{block}' must be a dictionary.")
+        settings[block] = value
+    return settings
 
 
 def _resolve_spec_path(path: Path, base_dir: Path | None) -> Path:

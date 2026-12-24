@@ -11,11 +11,30 @@ The command line follows the workspace [command-line conventions](https://github
 ### Added
 - A heading mapped in `headings.environments` can pass its text to its environment. The mapping form `{environment: <name>, title_template: <template>}` opens the environment followed by the template, in which `{title}` stands for the converted heading. The name form keeps opening the environment without an argument.
 - `loretex convert --force` and `loretex convert-file --force` allow an output to overwrite an input of the conversion. Without `--force`, an output that names the Markdown source, the spec, the template or the `--config` file stops the command with status 2 and an error naming the file, before any file is written.
+- Inline nodes in the document model: `Text`, `RawInline`, `Code`, `Math`, `LineBreak`, `Strong`, `Emphasis`, `MarkedSpan`, `Link`, `Citation`, `CrossReference`, `Footnote` and `WikiLink`, read by `InlineParser`. `NodeVisitor` is generic in the return type of its visit methods.
+- `inline.text_escape_map` escapes the special characters of literal text; its default escapes `#`, `%` and `&`.
+- The blocks `read` and `write.latex` of a spec, of a chapter and of the settings file of `convert-file -c`. `read` holds the reader settings: `parsing`, `headings.anchor_level`, `headings.drop_first_heading`, `inline.marked_spans`, `cross_references.prefixes`, `code_blocks.raw_tex_languages` and the label separators. `write.latex` holds the settings of the LaTeX writer. `ReadConfig` and `LaTeXConfig` model the two blocks, and `ConversionConfig` holds both.
+- The group `write.latex.assembly` of a spec holds the keys of the main LaTeX file: `template`, `main_output`, `bibliography`, `template_vars` and the three font keys. `title`, `author` and `date` stay at the top level.
+- The script `scripts/migrate_spec.py` rewrites a spec of the former format into the blocks `read` and `write`, with the same output.
+- Tests of output parity: one fixture per settings group, and the script `scripts/parity.py`. The script compares the output for real specifications with the output of a pinned commit.
 
 ### Changed
+- The characters `#`, `%` and `&` of prose, headings, link texts, table cells and footnotes reach LaTeX escaped. Raw TeX, such as `\%` or `\url{...}`, stays unchanged.
+- `Paragraph`, `Section`, `Callout` and `Table` hold inline nodes instead of Markdown strings. `Section.text` keeps the heading as written, and `TableCell` carries the column and row spans. The parser reads the spans in place of the generator.
+- `LaTeXGenerator.render_inline(text)` is replaced by `render_inlines(nodes)`, and `MarkdownParser.parse` accepts the `InlineParser` that reads the text of the blocks.
+- The reader derives the identifiers of headings, internal links and wiki links, and records the first heading as the document title. Heading levels in the model are relative to the anchor.
+- `write.latex.labels.label_prefix` is prepended as is: a former prefix `sec` with separator `-` is now written `sec-`.
+- A marked span is declared by name: `read.inline.marked_spans` maps each name to its marker, and `write.latex.inline.marked_spans` maps each name to its template.
+- `loretex convert-file --anchor` overrides the anchor of the settings file, and the option has no default of its own.
 - `loretex --help` states the purpose of the command.
 - `loretex convert-file` names its output file `--output` (short form `-o`), the name that the conventions reserve for one output file. The former name `--out` is no longer accepted.
 - An absent `--spec`, `--config` or input file, an invalid spec and an invalid conversion config stop the command with status 2 and a message, instead of a traceback.
+
+### Removed
+- The block `conversion` and its aliases `rules` and `options`, the top-level and chapter key `anchor_level`, the group aliases `list` and `code-blocks`, the string form of `horizontal_rule`, and `has_anchor_override`. A spec that holds them stops with an error naming the key.
+- The top-level keys `template`, `main_output`, `bibliography`, `template_vars`, `document_font`, `callout_title_font` and `callout_body_font`, replaced by the group `write.latex.assembly`.
+- `headings.emit_first`, replaced by `read.headings.drop_first_heading` with the opposite value, and `code_blocks.passthrough_languages`, replaced by `read.code_blocks.raw_tex_languages`.
+- `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
 ## [0.1.0] - 2026-02-03
 

@@ -57,18 +57,18 @@ Body.
         tmp_path / "loretex.yml",
         {
             "output_dir": "out",
-            "conversion": {
+            "read": {
                 "parsing": {"strip_yaml_front_matter": True},
-                "headings": {
-                    "emit_first": False,
-                    "environments": {"Abstract": "abstract"},
-                },
-                "code_blocks": {"passthrough_languages": ["latex"]},
-                "cross_references": {
-                    "prefixes": ["eq", "fig", "sec", "tab"],
-                    "template": "\\ref{{{label}}}",
-                },
-                "citations": {"cite_template": "\\citep{{{keys}}}"},
+                "headings": {"drop_first_heading": True},
+                "code_blocks": {"raw_tex_languages": ["latex"]},
+                "cross_references": {"prefixes": ["eq", "fig", "sec", "tab"]},
+            },
+            "write": {
+                "latex": {
+                    "headings": {"environments": {"Abstract": "abstract"}},
+                    "cross_references": {"template": "\\ref{{{label}}}"},
+                    "citations": {"cite_template": "\\citep{{{keys}}}"},
+                }
             },
             "chapters": [
                 {
@@ -269,19 +269,20 @@ def test_unknown_title_field_is_rejected(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "conversion",
+    "settings",
     [
-        {"headings": {"mystery": True}},
-        {"cross_references": {"mystery": True}},
-        {"code_blocks": {"mystery": True}},
-        {"math": {"mystery": True}},
+        {"read": {"headings": {"mystery": True}}},
+        {"read": {"cross_references": {"mystery": True}}},
+        {"read": {"code_blocks": {"mystery": True}}},
+        {"write": {"latex": {"headings": {"mystery": True}}}},
+        {"write": {"latex": {"math": {"mystery": True}}}},
+        {"write": {"html": {}}},
+        {"conversion": {}},
     ],
 )
-def test_unknown_fields_in_extended_conversion_sections_are_rejected(
-    conversion: dict,
-) -> None:
+def test_unknown_fields_in_settings_blocks_are_rejected(settings: dict) -> None:
     with pytest.raises(ValueError, match="Unknown .* key"):
-        ConversionConfig.from_dict(conversion)
+        ConversionConfig.from_dict(settings)
 
 
 def test_replacement_preserves_existing_output_permissions(tmp_path: Path) -> None:

@@ -15,9 +15,13 @@ def test_markdown_link_same_text_uses_url_template() -> None:
     """If link text equals URL, use url_only_template."""
     config = ConversionConfig.from_dict(
         {
-            "links": {
-                "url_only_template": r"\\url{url}",
-                "external_link_template": r"\\href{url}{text}",
+            "write": {
+                "latex": {
+                    "links": {
+                        "url_only_template": r"\\url{url}",
+                        "external_link_template": r"\\href{url}{text}",
+                    }
+                }
             }
         }
     )

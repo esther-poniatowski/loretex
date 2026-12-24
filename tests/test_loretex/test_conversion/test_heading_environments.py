@@ -17,7 +17,9 @@ Body of the method.
 
 
 def _converter(environments: dict[str, object]) -> MarkdownToLaTeXConverter:
-    config = ConversionConfig.from_dict({"headings": {"environments": environments}})
+    config = ConversionConfig.from_dict(
+        {"write": {"latex": {"headings": {"environments": environments}}}}
+    )
     return MarkdownToLaTeXConverter(config=config)
 
 
@@ -85,7 +87,7 @@ def test_title_template_survives_a_chapter_override() -> None:
     )
 
     # Act
-    latex = converter.convert_string(SOURCE, {"headings": {"emit_first": True}})
+    latex = converter.convert_string(SOURCE, {"read": {"headings": {"drop_first_heading": False}}})
 
     # Assert
     assert latex.startswith("\\begin{summarybox}[Overview]")
@@ -96,10 +98,17 @@ def test_to_dict_round_trips_both_forms() -> None:
     # Arrange
     config = ConversionConfig.from_dict(
         {
-            "headings": {
-                "environments": {
-                    "Abstract": "abstract",
-                    "Overview": {"environment": "summarybox", "title_template": "[{title}]"},
+            "write": {
+                "latex": {
+                    "headings": {
+                        "environments": {
+                            "Abstract": "abstract",
+                            "Overview": {
+                                "environment": "summarybox",
+                                "title_template": "[{title}]",
+                            },
+                        }
+                    }
                 }
             }
         }
@@ -109,15 +118,15 @@ def test_to_dict_round_trips_both_forms() -> None:
     rebuilt = ConversionConfig.from_dict(config.to_dict())
 
     # Assert
-    assert rebuilt.headings.environments == config.headings.environments
-    assert config.to_dict()["headings"]["environments"]["Abstract"] == "abstract"
+    assert rebuilt.latex.headings.environments == config.latex.headings.environments
+    assert config.to_dict()["write"]["latex"]["headings"]["environments"]["Abstract"] == "abstract"
 
 
 @pytest.mark.parametrize(
     ("entry", "error", "message"),
     [
         ({"title_template": "[{title}]"}, ValueError, "requires a nonempty 'environment'"),
-        ({"environment": "box", "title": "x"}, ValueError, "Unknown headings.environments"),
+        ({"environment": "box", "title": "x"}, ValueError, "headings.environments\\['Overview'\\] key"),
         ({"environment": "box", "title_template": 3}, TypeError, "title_template"),
         (["box"], TypeError, "Expected a string or a mapping"),
     ],
@@ -127,4 +136,6 @@ def test_invalid_entries_are_rejected(
 ) -> None:
     """An entry without an environment, with an unknown key or with a wrong type is rejected."""
     with pytest.raises(error, match=message):
-        ConversionConfig.from_dict({"headings": {"environments": {"Overview": entry}}})
+        ConversionConfig.from_dict(
+            {"write": {"latex": {"headings": {"environments": {"Overview": entry}}}}}
+        )

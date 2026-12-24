@@ -1,33 +1,39 @@
-anchor_level: 1
 title: Complex Loretex Test
 author: Loretex CI
 date: "2026-02-03"
-bibliography: "\\bibliography{refs}"
-callout_title_font: "\\sffamily\\bfseries"
-callout_body_font: "\\sffamily"
-document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
-conversion:
+read:
   parsing:
     strip_yaml_front_matter: true
-  math:
-    block_style: brackets
-  labels:
-    auto_label_headings: true
   inline:
-    inline_math_template: "${content}$"
-    custom_markers:
-      "==": "\\textbf{{{text}}}"
-  horizontal_rule: "\\hrule"
-  images:
-    path_prefix: ../assets
-    width_unit: pt
-    block_template: |
-      \begin{{center}}
-      {include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}
-      \end{{center}}
-  callouts: {}
-  tables:
-    include_hlines: false
+    marked_spans:
+      highlight: "=="
+write:
+  latex:
+    assembly:
+      bibliography: "\\bibliography{refs}"
+      callout_title_font: "\\sffamily\\bfseries"
+      callout_body_font: "\\sffamily"
+      document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
+    math:
+      block_style: brackets
+    labels:
+      auto_label_headings: true
+    inline:
+      inline_math_template: "${content}$"
+      marked_spans:
+        highlight: "\\textbf{{{text}}}"
+    horizontal_rule:
+      template: "\\hrule"
+    images:
+      path_prefix: ../assets
+      width_unit: pt
+      block_template: |
+        \begin{{center}}
+        {include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}
+        \end{{center}}
+    callouts: {}
+    tables:
+      include_hlines: false
 chapters:
   - file: chapters/intro.md
   - file: chapters/body.md
