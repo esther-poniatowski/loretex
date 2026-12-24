@@ -141,7 +141,10 @@ def convert_in_child(
     HarnessError
         If the child fails; the message carries the last lines of its error output.
     """
-    env = dict(os.environ, PYTHONPATH=str(package_root))
+    # The package root goes first, so that it shadows any other copy of the package; a path
+    # already set stays after it, for a dependency supplied by path.
+    path = os.pathsep.join(filter(None, [str(package_root), os.environ.get("PYTHONPATH")]))
+    env = dict(os.environ, PYTHONPATH=path)
     command = [
         sys.executable,
         str(Path(__file__).resolve()),
