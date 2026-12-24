@@ -9,6 +9,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 The command line follows the workspace [command-line conventions](https://github.com/esther-poniatowski/keystone/blob/main/docs/internals/cli-conventions.md).
 
 ### Added
+- A heading mapped in `headings.environments` can pass its text to its environment. The mapping form `{environment: <name>, title_template: <template>}` opens the environment followed by the template, in which `{title}` stands for the converted heading. The name form keeps opening the environment without an argument.
 - `loretex convert --force` and `loretex convert-file --force` allow an output to overwrite an input of the conversion. Without `--force`, an output that names the Markdown source, the spec, the template or the `--config` file stops the command with status 2 and an error naming the file, before any file is written.
 
 ### Changed

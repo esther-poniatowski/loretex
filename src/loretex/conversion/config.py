@@ -77,19 +77,65 @@ def _normalize_link_template(template: str) -> str:
 
 
 @dataclass(frozen=True)
+class HeadingEnvironment:
+    """LaTeX environment that replaces one heading and encloses the content under it.
+
+    Parameters
+    ----------
+    environment : str
+        Name of the LaTeX environment.
+    title_template : str | None
+        Template of the argument that passes the heading text to the environment, such as
+        ``"[{title}]"`` for an optional argument. ``{title}`` stands for the converted heading.
+        ``None`` opens the environment without an argument.
+
+    Examples
+    --------
+    >>> HeadingEnvironment("summarybox", "[{title}]").begin("Overview")
+    '\\\\begin{summarybox}[Overview]'
+    >>> HeadingEnvironment("abstract").begin("Abstract")
+    '\\\\begin{abstract}'
+    """
+
+    environment: str
+    title_template: str | None = None
+
+    def begin(self, title: str) -> str:
+        """Return the command that opens the environment for a converted heading text."""
+        opening = f"\\begin{{{self.environment}}}"
+        if self.title_template is None:
+            return opening
+        return opening + self.title_template.format(title=title)
+
+    def end(self) -> str:
+        """Return the command that closes the environment."""
+        return f"\\end{{{self.environment}}}"
+
+    def to_value(self) -> str | dict[str, str]:
+        """Return the spec value of the environment: its name alone when it takes no title."""
+        if self.title_template is None:
+            return self.environment
+        return {"environment": self.environment, "title_template": self.title_template}
+
+
+@dataclass(frozen=True)
 class HeadingConfig:
     """Heading conversion rules."""
 
     anchor_level: int = 1
     commands: Mapping[int, str] = field(default_factory=lambda: dict(DEFAULT_SECTION_COMMANDS))
     fallback_command: str = "paragraph"
-    environments: Mapping[str, str] = field(default_factory=dict)
+    environments: Mapping[str, HeadingEnvironment] = field(default_factory=dict)
     emit_first: bool = True
 
     def resolve_command(self, markdown_level: int) -> str:
         """Resolve Markdown heading level to a LaTeX command."""
         relative_level = max(markdown_level - self.anchor_level + 1, 1)
         return self.commands.get(relative_level, self.fallback_command)
+
+    def resolve_environment(self, title: str) -> HeadingEnvironment | None:
+        """Return the environment mapped to a heading text, or ``None`` for a plain heading."""
+        return self.environments.get(title)
 
 
 @dataclass(frozen=True)
@@ -559,7 +605,7 @@ class ConversionConfig:
             anchor_level=int(headings_data.get("anchor_level", 1)),
             commands=_coerce_int_mapping(headings_data.get("commands")),
             fallback_command=str(headings_data.get("fallback_command", "paragraph")),
-            environments=_coerce_str_mapping(headings_data.get("environments")),
+            environments=_coerce_heading_environments(headings_data.get("environments")),
             emit_first=bool(headings_data.get("emit_first", True)),
         )
 
@@ -701,7 +747,10 @@ class ConversionConfig:
                 "anchor_level": self.headings.anchor_level,
                 "commands": dict(self.headings.commands),
                 "fallback_command": self.headings.fallback_command,
-                "environments": dict(self.headings.environments),
+                "environments": {
+                    title: environment.to_value()
+                    for title, environment in self.headings.environments.items()
+                },
                 "emit_first": self.headings.emit_first,
             },
             "inline": {
@@ -820,6 +869,45 @@ def _coerce_str_mapping(value: Any) -> dict[str, str]:
     if not isinstance(value, Mapping):
         raise TypeError("Expected mapping for environment maps")
     return {str(key): str(val) for key, val in value.items()}
+
+
+def _coerce_heading_environments(value: Any) -> dict[str, HeadingEnvironment]:
+    """Read the environments mapped to heading texts.
+
+    Each value is either the name of an environment, which opens without an argument, or a mapping
+    with the key ``environment`` and the optional key ``title_template``.
+
+    Raises
+    ------
+    TypeError
+        If the section or one of its values has another type.
+    ValueError
+        If a mapping value lacks ``environment`` or holds an unknown key.
+    """
+    if not value:
+        return {}
+    if not isinstance(value, Mapping):
+        raise TypeError("Expected mapping for headings.environments")
+    environments: dict[str, HeadingEnvironment] = {}
+    for title, entry in value.items():
+        context = f"headings.environments[{title!r}]"
+        if isinstance(entry, str):
+            environments[str(title)] = HeadingEnvironment(entry)
+            continue
+        if not isinstance(entry, Mapping):
+            raise TypeError(f"Expected a string or a mapping for {context}")
+        _ensure_known_keys(
+            entry,
+            allowed={item.name for item in fields(HeadingEnvironment)},
+            context=context,
+        )
+        if not isinstance(entry.get("environment"), str) or not entry["environment"]:
+            raise ValueError(f"{context} requires a nonempty 'environment'")
+        template = entry.get("title_template")
+        if template is not None and not isinstance(template, str):
+            raise TypeError(f"Expected a string or null for {context}.title_template")
+        environments[str(title)] = HeadingEnvironment(entry["environment"], template)
+    return environments
 
 
 def _coerce_str_sequence(value: Any) -> tuple[str, ...]:

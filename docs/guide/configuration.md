@@ -27,7 +27,7 @@ Controls how Markdown heading levels map to LaTeX section commands.
 | `anchor_level` | `int` | `1` | Markdown heading level mapped to `\section{}`. |
 | `commands` | `map[int, str]` | `{1: section, 2: subsection, 3: subsubsection, 4: paragraph}` | Mapping from *relative* heading level to LaTeX command name. |
 | `fallback_command` | `str` | `"paragraph"` | LaTeX command for heading levels beyond the `commands` map. |
-| `environments` | `map[str, str]` | `{}` | Heading text mapped to a LaTeX environment name. |
+| `environments` | `map[str, str \| map]` | `{}` | Heading text mapped to a LaTeX environment: its name, or a mapping with `environment` and `title_template`. |
 | `emit_first` | `bool` | `true` | Whether the first heading appears in the body output. |
 
 A heading at `anchor_level` receives relative level 1 and maps to `commands[1]` (default `\section{}`). Each deeper level increments the relative level.
@@ -47,6 +47,25 @@ conversion:
 ```
 
 A mapped heading opens its environment without emitting a section command. The environment closes before the next heading, before a passthrough code block, or at the end of the document.
+
+A heading environment takes one of two forms:
+
+| Form | Opening command |
+| --- | --- |
+| a name, such as `Abstract: abstract` | `\begin{abstract}`, without an argument |
+| a mapping with `environment` and `title_template` | the environment followed by the template, in which `{title}` stands for the converted heading text |
+
+The mapping form lets one environment print the text of each heading that opens it. In the example below, the heading `Overview` opens `\begin{summarybox}[Overview]`. Without `title_template`, the mapping form opens the environment without an argument, as the name form does.
+
+```yaml
+conversion:
+  headings:
+    environments:
+      Abstract: abstract
+      Overview:
+        environment: summarybox
+        title_template: "[{title}]"
+```
 
 ---
 

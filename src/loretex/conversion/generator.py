@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Sequence
 
-from .config import ConversionConfig
+from .config import ConversionConfig, HeadingEnvironment
 from .inline import InlineTransformer
 from .labels import slugify
 from .nodes import (
@@ -39,7 +39,7 @@ class LaTeXGenerator(NodeVisitor):
     def visit_document(self, node: Document) -> str:
         """Generate LaTeX for the full document."""
         blocks: list[tuple[str, Node | None]] = []
-        active_environment: str | None = None
+        active_environment: HeadingEnvironment | None = None
         first_heading_seen = False
 
         for child in node.children:
@@ -48,15 +48,16 @@ class LaTeXGenerator(NodeVisitor):
                 and self._config.code_blocks.is_passthrough(child.language)
             )
             if active_environment and closes_environment:
-                blocks.append((f"\\end{{{active_environment}}}", None))
+                blocks.append((active_environment.end(), None))
                 active_environment = None
 
             if isinstance(child, Section):
                 is_first = not first_heading_seen
                 first_heading_seen = True
-                environment = self._config.headings.environments.get(child.title)
+                environment = self._config.headings.resolve_environment(child.title)
                 if environment:
-                    blocks.append((f"\\begin{{{environment}}}", None))
+                    title = self._inline.convert(child.title)
+                    blocks.append((environment.begin(title), None))
                     active_environment = environment
                     continue
                 if is_first and not self._config.headings.emit_first:
@@ -67,7 +68,7 @@ class LaTeXGenerator(NodeVisitor):
                 blocks.append((block, child))
 
         if active_environment:
-            blocks.append((f"\\end{{{active_environment}}}", None))
+            blocks.append((active_environment.end(), None))
         return self._join_blocks(blocks)
 
     @staticmethod
