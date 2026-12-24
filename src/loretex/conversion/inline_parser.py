@@ -223,7 +223,8 @@ Text(text=' 50%', literal=False)]
         content = self._footnotes.get(match.group(1))
         if content is None:
             return None
-        return _leaf(nodes, Footnote(children=InlineParser(self._config).parse(content)))
+        children = InlineParser(self._config).parse(content)
+        return _leaf(nodes, Footnote(children=children, key=match.group(1)))
 
     def wiki_link(self, target: str, alias: str | None, embed: bool) -> WikiLink:
         """Build a wikilink, with the identifier derived from its target."""
@@ -313,12 +314,14 @@ class _RegionMarker:
             alias = self._slice(_content(label)).strip() if label is not None else None
             return _leaf(nodes, self._reader.wiki_link(target.strip(), alias, embed))
         url = _ESCAPE.sub(r"\1", target)
-        if url.startswith("#"):
-            identifier = self._reader.heading_identifier(unquote(url[1:]))
-            return _leaf(nodes, Link(url=url, identifier=identifier, embed=embed))
         label_text = self._slice(_content(label)) if label is not None else ""
-        if label_text.strip() == target.strip():
+        identifier = (
+            self._reader.heading_identifier(unquote(url[1:])) if url.startswith("#") else None
+        )
+        if identifier is None and label_text.strip() == target.strip():
             return _leaf(nodes, Link(url=url, form="url", embed=embed))
+        if label is None:
+            return _leaf(nodes, Link(url=url, identifier=identifier, embed=embed))
         assert label is not None
         content_span = _content(label)
         inner = [
@@ -328,7 +331,7 @@ class _RegionMarker:
             and child is not label
         ]
         content = self.emit(self._at(content_span.start), self._at(content_span.end), inner)
-        return _container(nodes, Link(url=url, embed=embed), content)
+        return _container(nodes, Link(url=url, identifier=identifier, embed=embed), content)
 
 
 def _escaped(char: str) -> Inline:

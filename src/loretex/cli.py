@@ -142,11 +142,16 @@ def convert_file(
         help="Markdown heading level read as the top section; overrides the settings file.",
     ),
     force: bool = typer.Option(False, "--force", help=FORCE_HELP),
+    to: str = typer.Option(
+        "latex", "--to", help="Output format: latex, or markdown for Obsidian Markdown."
+    ),
 ) -> None:
     """
-    Convert a single Markdown file to LaTeX and write to stdout or a file.
+    Convert a single Markdown file to LaTeX or Markdown and write to stdout or a file.
     """
     try:
+        if to not in ("latex", "markdown"):
+            raise ValueError(f"--to must be latex or markdown, not {to!r}")
         if output_path is not None and config_path is not None:
             check_overwrites([output_path], [config_path], force)
         config_data = load_yaml_spec(config_path) if config_path else {}
@@ -157,7 +162,13 @@ def convert_file(
             config = config.with_overrides(
                 {"read": {"headings": {"anchor_level": anchor_level}}}
             )
-        latex_text = api_convert_file(input_path, output_path, config=config, force=force)
+        latex_text = api_convert_file(
+            input_path,
+            output_path,
+            config=config,
+            force=force,
+            to="markdown" if to == "markdown" else "latex",
+        )
     except (ValueError, yaml.YAMLError) as error:  # a config error
         raise _fail(error, USAGE_ERROR) from error
     except LoretexError as error:

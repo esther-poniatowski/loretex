@@ -178,11 +178,12 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 | S6 rename to Metaplasmos | the choice of the [name](0002-tool-name.md) | the specification files of the maintained consumers renamed, without an alias | each consumer build passes after its pin is raised |
 | S7 Pandoc JSON writer | a request for a format outside the existing writers | optional | a round trip through Pandoc |
 
+**Dialect of S4.** The Markdown writer produces Obsidian Markdown, the dialect of the reader. The writer keeps the syntax of each link: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Most consumers write Markdown links.
+
 **Amendment of S2 and S6.** The steps first kept the former interface as an alias: the keys of the block `conversion` at S2, and the file name `loretex.yml` at S6. Every consumer of the tool belongs to its owner, who rewrites the specifications in the same step. Then an alias adds a second accepted format, with no consumer that needs it. Therefore both steps replace the former interface and migrate the maintained specifications.
 
 **Open questions.**
 
-- The dialect of the Markdown writer, to decide before S4.
 - Whether Merismos exposes list items and paragraphs as kinds of a new contract version; the question belongs to the owner of Merismos.
 - Whether the model needs a package of its own; the need arises when a producer of the model, not of Markdown, appears.
 

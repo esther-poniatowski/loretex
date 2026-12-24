@@ -17,6 +17,7 @@ The command line follows the workspace [command-line conventions](https://github
 - The group `write.latex.assembly` of a spec holds the keys of the main LaTeX file: `template`, `main_output`, `bibliography`, `template_vars` and the three font keys. `title`, `author` and `date` stay at the top level.
 - The Markdown reader takes the front matter, headings, code blocks, code spans, formulas, quotations, links and wikilinks from the regions of Merismos, under the contract `merismos:span-kinds@1`, and agrees with Obsidian on its 55 conformance cases. The dependency `merismos>=0.2,<1` installs from its repository.
 - `BlockQuote` and the group `write.latex.quotations` for the quotations that are not callouts; `Document.front_matter`; `Math.display`; the `embed` flag of `Link` and `WikiLink`; `Text.literal` for escaped characters.
+- `MarkdownWriter` writes the document model as Obsidian Markdown. The reader reads the written Markdown back into the same regions, and each link keeps its syntax. `convert_string`, `convert_file` and `loretex convert-file --to markdown` produce it, under the block `write.markdown`. `Footnote.key` and `Document.dropped_heading` let the writer write footnote definitions and a dropped first heading back.
 - The script `scripts/migrate_spec.py` rewrites a spec of the former format into the blocks `read` and `write`, with the same output.
 - Tests of output parity: one fixture per settings group, and the script `scripts/parity.py`. The script compares the output for real specifications with the output of a pinned commit.
 

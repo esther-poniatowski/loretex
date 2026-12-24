@@ -5,7 +5,7 @@
 Loretex reads its settings from two blocks of a YAML file:
 
 - `read` changes how the Markdown source is read into the document model, whatever the output format;
-- `write.latex` changes the LaTeX that the LaTeX writer produces from the model.
+- `write` holds the settings of each writer: `write.latex` for the LaTeX that the LaTeX writer produces, and `write.markdown` for the Obsidian Markdown that the Markdown writer produces.
 
 The two blocks appear in three places with one schema:
 
@@ -13,7 +13,7 @@ The two blocks appear in three places with one schema:
 - in a chapter entry of a spec, where they override the top-level blocks key by key;
 - in the settings file that `loretex convert-file --config` reads.
 
-Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/loretex/conversion/read_config.py`) and `LaTeXConfig` (`src/loretex/conversion/latex_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
+Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/loretex/conversion/read_config.py`), `LaTeXConfig` (`src/loretex/conversion/latex_config.py`) and `MarkdownConfig` (`src/loretex/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
 
 ```yaml
 read:
@@ -519,3 +519,22 @@ write:
 ```
 
 Loretex ships a default callouts style file and icons under `loretex/latex/`. The `loretex-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
+
+---
+
+## Markdown Writer Settings: `write.markdown`
+
+The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Spec builds write LaTeX; the Markdown writer serves `convert-file --to markdown` and the Python API.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `headings.anchor_level` | `int` | `1` | Number of `#` written for level 1 of the model; set it to `read.headings.anchor_level` to write the source levels back. |
+| `inline.marked_spans` | `map[str, str]` | `{highlight: "=="}` | Marker written around each marked span, by the name that `read.inline.marked_spans` gives it. |
+| `code_blocks.raw_tex_language` | `str` | `"latex"` | Fence language of a raw TeX block, one of `read.code_blocks.raw_tex_languages`. |
+
+```yaml
+write:
+  markdown:
+    headings:
+      anchor_level: 2
+```

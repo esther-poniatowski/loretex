@@ -84,7 +84,7 @@ class TestNodeStructure:
     def test_footnote_content_is_read(self) -> None:
         """The definition of a footnote is placed at its reference and read by the later rules."""
         nodes = InlineParser(footnotes={"n": "a **b**"}).parse("x[^n]")
-        assert nodes == [Text("x"), Footnote([Text("a "), Strong([Text("b")])])]
+        assert nodes == [Text("x"), Footnote([Text("a "), Strong([Text("b")])], key="n")]
 
     def test_undefined_footnote_stays_text(self) -> None:
         """A reference to a footnote without a definition stays literal text."""

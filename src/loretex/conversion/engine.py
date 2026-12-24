@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Mapping
+from typing import Literal, Mapping
 
 from .config import ConversionConfig
 from .generator import LaTeXGenerator
+from .markdown_writer import MarkdownWriter
 from .parser import MarkdownParser
 from .registry import TransformRegistry, get_default_registry
 from .transforms import Transform, apply_transforms
+
+
+OutputFormat = Literal["latex", "markdown"]
+"""Output format of a conversion: LaTeX, or Obsidian Markdown."""
 
 
 @dataclass(frozen=True)
@@ -44,8 +49,13 @@ class MarkdownToLaTeXConverter:
                 *self._transform_registry.resolve(transform_names),
             ]
 
-    def convert_string(self, source: str, overrides: Mapping[str, object] | None = None) -> str:
-        """Convert Markdown string to LaTeX.
+    def convert_string(
+        self,
+        source: str,
+        overrides: Mapping[str, object] | None = None,
+        to: OutputFormat = "latex",
+    ) -> str:
+        """Convert a Markdown string to LaTeX, or read and write it again as Markdown.
 
         Parameters
         ----------
@@ -53,13 +63,25 @@ class MarkdownToLaTeXConverter:
             Markdown source content.
         overrides : Mapping[str, object], optional
             Partial conversion configuration overrides.
+        to : OutputFormat
+            Output format: ``"latex"``, or ``"markdown"`` for Obsidian Markdown.
 
         Returns
         -------
         str
-            Converted LaTeX.
+            Converted text.
         """
+        if to == "markdown":
+            return self.convert_markdown(source, overrides)
         return self.convert_result(source, overrides).latex
+
+    def convert_markdown(self, source: str, overrides: Mapping[str, object] | None = None) -> str:
+        """Read a Markdown source and write its model as Obsidian Markdown."""
+        config = self._config.with_overrides(overrides) if overrides else self._config
+        ast = self._parser.parse(source, config.read)
+        if self._transforms:
+            ast = apply_transforms(ast, self._transforms)
+        return ast.accept(MarkdownWriter(config.markdown))
 
     def convert_result(
         self,

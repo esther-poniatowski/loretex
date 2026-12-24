@@ -2,6 +2,8 @@
 
 from .config import ConversionConfig
 from .latex_config import LaTeXConfig
+from .markdown_config import MarkdownConfig
+from .markdown_writer import MarkdownWriter
 from .read_config import ReadConfig
 from .engine import ConversionResult, MarkdownToLaTeXConverter, convert_string
 from .exceptions import (
@@ -97,7 +99,9 @@ __all__ = [
     "ListItem",
     "LoretexError",
     "MarkdownParser",
+    "MarkdownConfig",
     "MarkdownToLaTeXConverter",
+    "MarkdownWriter",
     "MarkedSpan",
     "Math",
     "MathBlock",

@@ -26,6 +26,7 @@ from loretex.conversion import (
     OverwriteError,
     Transform,
 )
+from loretex.conversion.engine import OutputFormat
 from loretex.pipeline import AssemblyPlan, render_assembly
 from loretex.utils.io import load_yaml_spec
 
@@ -39,16 +40,17 @@ def convert_string(
     config: ConversionConfig | Mapping[str, object] | None = None,
     overrides: Mapping[str, object] | None = None,
     transforms: list[Transform] | None = None,
+    to: OutputFormat = "latex",
 ) -> str:
     """
-    Convert a Markdown string to LaTeX.
+    Convert a Markdown string to LaTeX, or to Obsidian Markdown with ``to="markdown"``.
 
     This is the canonical public entry point. All other helpers ultimately
     delegate to :meth:`MarkdownToLaTeXConverter.convert_string`.
     """
     conversion_config = _coerce_config(config)
     converter = MarkdownToLaTeXConverter(config=conversion_config, transforms=transforms)
-    return converter.convert_string(source, overrides)
+    return converter.convert_string(source, overrides, to=to)
 
 
 def check_overwrites(outputs: Iterable[Path], inputs: Iterable[Path], force: bool = False) -> None:
@@ -82,9 +84,10 @@ def convert_file(
     transforms: list[Transform] | None = None,
     *,
     force: bool = False,
+    to: OutputFormat = "latex",
 ) -> str:
     """
-    Convert a Markdown file to LaTeX. Returns the LaTeX string.
+    Convert a Markdown file to LaTeX, or to Obsidian Markdown. Returns the converted text.
 
     Raises
     ------
@@ -99,6 +102,7 @@ def convert_file(
         config=config,
         overrides=overrides,
         transforms=transforms,
+        to=to,
     )
 
     if output_path is not None:

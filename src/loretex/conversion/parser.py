@@ -146,12 +146,15 @@ class MarkdownParser:
         )
         children = self._parse_lines(lines, ctx)
         first = next((child for child in children if isinstance(child, Section)), None)
+        dropped = None
         if first is not None and settings.headings.drop_first_heading:
             children.remove(first)
+            dropped = first
         return Document(
             children=children,
             title=first.title if first is not None else None,
             front_matter=front_matter,
+            dropped_heading=dropped,
         )
 
     # --- Blocks ------------------------------------------------

@@ -31,6 +31,7 @@ loretex convert-file notes.md --config settings.yaml --anchor 2
 | `--config PATH` | `-c` | YAML settings file with the blocks `read` and `write`, as in a spec. | none |
 | `--anchor INT` | `-a` | Markdown heading level read as the top section. Overrides `read.headings.anchor_level` of the settings file. | the settings file, else `1` |
 | `--force` | | Overwrite an input of the conversion if `--output` names it. | off |
+| `--to FORMAT` | | Output format: `latex`, or `markdown` for Obsidian Markdown. | `latex` |
 
 ### `loretex convert`
 

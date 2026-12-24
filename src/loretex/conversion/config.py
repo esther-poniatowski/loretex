@@ -20,9 +20,10 @@ from typing import Any, Mapping
 
 from ._settings import deep_merge, ensure_known_keys, ensure_mapping
 from .latex_config import LaTeXConfig
+from .markdown_config import MarkdownConfig
 from .read_config import ReadConfig
 
-WRITERS = ("latex",)
+WRITERS = ("latex", "markdown")
 """Output formats that the block ``write`` admits, each with the settings of its writer."""
 
 
@@ -39,6 +40,7 @@ class ConversionConfig:
 
     read: ReadConfig = field(default_factory=ReadConfig)
     latex: LaTeXConfig = field(default_factory=LaTeXConfig)
+    markdown: MarkdownConfig = field(default_factory=MarkdownConfig)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> ConversionConfig:
@@ -58,11 +60,15 @@ class ConversionConfig:
         return cls(
             read=ReadConfig.from_dict(data.get("read")),
             latex=LaTeXConfig.from_dict(write.get("latex")),
+            markdown=MarkdownConfig.from_dict(write.get("markdown")),
         )
 
     def to_dict(self) -> dict[str, Any]:
         """Write the settings as the plain values of the blocks ``read`` and ``write``."""
-        return {"read": self.read.to_dict(), "write": {"latex": self.latex.to_dict()}}
+        return {
+            "read": self.read.to_dict(),
+            "write": {"latex": self.latex.to_dict(), "markdown": self.markdown.to_dict()},
+        }
 
     def with_overrides(self, overrides: Mapping[str, Any] | None) -> ConversionConfig:
         """Return the settings where the overrides replace the current values, key by key."""

@@ -219,9 +219,19 @@ class CrossReference(Node):
 
 @dataclass
 class Footnote(Node):
-    """Footnote placed at its reference, with the content of its definition."""
+    """Footnote placed at its reference, with the content of its definition.
+
+    Parameters
+    ----------
+    children : list[Inline]
+        Content of the definition.
+    key : str
+        Key of the footnote in the source, such as ``n`` in ``[^n]``; empty when no source names
+        it.
+    """
 
     children: list[Inline] = field(default_factory=list)
+    key: str = ""
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_footnote(self)
@@ -268,11 +278,15 @@ class Document(Node):
         heading stays in the body or not; ``None`` for a source without a heading.
     front_matter : str | None
         YAML that opens the source, when the reader sets it apart from the body.
+    dropped_heading : Section | None
+        First heading, when the reader removes it from the body; a writer of the source
+        format writes it back before the body.
     """
 
     children: list[Node] = field(default_factory=list)
     title: list[Inline] | None = None
     front_matter: str | None = None
+    dropped_heading: Section | None = None
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_document(self)

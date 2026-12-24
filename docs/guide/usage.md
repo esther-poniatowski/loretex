@@ -163,7 +163,10 @@ The same conversion functionality is accessible programmatically:
 from loretex import convert_string, convert_file, convert_spec
 
 latex = convert_string("# Title\n\nSome **bold** text.")
+markdown = convert_string("# Title\n\nSome **bold** text.", to="markdown")
 ```
+
+With `to="markdown"`, the source is read and written again as Obsidian Markdown, under the settings `write.markdown`.
 
 ## Next Steps
 

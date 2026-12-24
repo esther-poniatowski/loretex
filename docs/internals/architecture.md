@@ -40,6 +40,9 @@ The system is designed for:
   - LaTeX writer: a visitor that turns the document model into LaTeX.
   - Escapes literal text, adds heading labels, formats tables, emits callout environments, etc.
 
+- `markdown_writer.py`:
+  - Markdown writer: a visitor that writes the document model as Obsidian Markdown. The reader reads the written Markdown back into the same model.
+
 - `engine.py`:
   - Orchestrates parsing → transforms → generation.
   - Applies optional preprocessing (front matter stripping, math normalization).
