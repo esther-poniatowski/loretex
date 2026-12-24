@@ -18,4 +18,6 @@ Converts modular Markdown notes into structured LaTeX documents.
 
 ## Architecture Decisions
 
-- [ADR [00XX]: [TITLE]](adr/adr-template.md)
+- [ADR 0001: Shared document model](adr/0001-shared-document-model.md)
+- [ADR 0002: Tool name](adr/0002-tool-name.md)
+- [ADR template](adr/adr-template.md)
