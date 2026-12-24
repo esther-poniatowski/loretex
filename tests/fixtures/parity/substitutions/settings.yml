@@ -1,0 +1,10 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    substitutions:
+    - pattern: (?m)^\\textbf\{(.+?)\.\}\s*
+      replacement: '\\lead{\1} '
+    - pattern: \[([a-z]+\d{4})\]
+      replacement: \\cite{\1}

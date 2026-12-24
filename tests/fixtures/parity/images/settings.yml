@@ -1,0 +1,12 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    images:
+      path_prefix: ./assets
+      path_suffix: .png
+      width_unit: pt
+      include_command: \includegraphics
+      block_template: \begin{{figure}}[h]{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\end{{figure}}
+      validate_paths: false

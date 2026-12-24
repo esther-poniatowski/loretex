@@ -1,0 +1,7 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    horizontal_rule:
+      template: \bigskip\hrule\bigskip

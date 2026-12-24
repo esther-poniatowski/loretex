@@ -1,0 +1,10 @@
+read:
+  wiki_links:
+    label_separator: _
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    wiki_links:
+      link_template: \hyperref[{label}]{{{label}}}
+      alias_template: \nameref{{{label}}}

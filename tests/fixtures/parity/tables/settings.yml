@@ -1,0 +1,10 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    tables:
+      environment: tabularx
+      include_hlines: false
+      multicolumn_align: l
+      multirow_command: multirowcell

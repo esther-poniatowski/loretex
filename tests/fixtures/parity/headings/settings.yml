@@ -1,0 +1,19 @@
+read:
+  headings:
+    drop_first_heading: true
+    anchor_level: 2
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    headings:
+      commands:
+        1: section
+        2: subsection
+        3: subsubsection
+      fallback_command: subparagraph
+      environments:
+        Abstract: abstract
+        Overview:
+          environment: summarybox
+          title_template: '[{title}]'

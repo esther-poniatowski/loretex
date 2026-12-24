@@ -1,0 +1,11 @@
+read:
+  labels:
+    label_separator: _
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    labels:
+      auto_label_headings: true
+      label_template: \label{{{label}}}
+      label_prefix: sec:_

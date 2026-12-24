@@ -1,0 +1,25 @@
+read:
+  inline:
+    marked_spans:
+      highlight: ==
+      span1: ++
+write:
+  latex:
+    inline:
+      bold_command: textsc
+      italic_command: emph
+      code_command: codeinline
+      line_break_command: linebreak
+      inline_math_template: \({content}\)
+      texttt_escape_map:
+        '#': \#
+        _: \_
+        '%': \%
+      character_normalization:
+      - - ’
+        - ''''
+      - - –
+        - --
+      marked_spans:
+        highlight: \hl{{{text}}}
+        span1: \underline{{{text}}}

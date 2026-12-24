@@ -1,0 +1,10 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    links:
+      external_link_template: \href{{{url}}}{{\emph{{{text}}}}}
+      url_only_template: \nolinkurl{{{url}}}
+      autolink_template: \url{{<{url}>}}
+      internal_ref_template: \autoref{{{label}}}

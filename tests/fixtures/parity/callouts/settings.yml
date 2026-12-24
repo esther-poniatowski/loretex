@@ -1,0 +1,11 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    callouts:
+      environment_map:
+        NOTE: infobox
+      default_environment_template: '{type}panel'
+      title_template: '{{{title}}}'
+      type_normalization: upper

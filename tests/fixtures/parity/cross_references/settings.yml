@@ -1,0 +1,12 @@
+read:
+  cross_references:
+    prefixes:
+    - eq
+    - fig
+    - sec
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    cross_references:
+      template: \cref{{{label}}}

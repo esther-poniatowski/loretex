@@ -1,0 +1,5 @@
+read:
+  parsing:
+    strip_yaml_front_matter: true
+  inline:
+    marked_spans: {}

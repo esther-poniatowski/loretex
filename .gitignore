@@ -37,3 +37,6 @@ docs/_build/
 
 ## Test build artifacts
 tests/fixtures/complex/out/
+
+## Local task workspace (private paths and scratch output)
+/.agent-work/

@@ -1,0 +1,8 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    lists:
+      unordered_environment: compactitem
+      ordered_environment: compactenum

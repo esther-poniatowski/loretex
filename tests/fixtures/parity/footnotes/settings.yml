@@ -1,0 +1,7 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    footnotes:
+      footnote_template: \footnote{{\small {text}}}

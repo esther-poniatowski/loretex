@@ -1,0 +1,8 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    math:
+      block_style: brackets
+      label_template: \tag{{{label}}}

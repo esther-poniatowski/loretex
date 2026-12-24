@@ -1,0 +1,10 @@
+read:
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    citations:
+      cite_template: \citep{{{keys}}}
+      cite_with_locator_template: \citep[{locator}]{{{keys}}}
+      separator: ', '
+      multi_cite_separator: '; '

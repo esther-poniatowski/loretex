@@ -1,0 +1,11 @@
+read:
+  code_blocks:
+    raw_tex_languages:
+    - latex
+  inline:
+    marked_spans: {}
+write:
+  latex:
+    code_blocks:
+      environment: minted
+      options_template: '{{{language}}}'
