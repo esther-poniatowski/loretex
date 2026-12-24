@@ -31,6 +31,7 @@ from loretex.conversion import (
     ConversionConfig,
     Emphasis,
     Footnote,
+    LeadIn,
     Link,
     List,
     MarkdownParser,
@@ -39,6 +40,7 @@ from loretex.conversion import (
     MathBlock,
     Node,
     Paragraph,
+    Quoted,
     RawBlock,
     Section,
     Strong,
@@ -131,7 +133,7 @@ def observed(text: str) -> Counter[Observation]:
                 walk_inline(node.children)
             elif isinstance(node, WikiLink):
                 found[_normalize("link-destination", node.target)] += 1
-            elif isinstance(node, (Strong, Emphasis, MarkedSpan, Footnote)):
+            elif isinstance(node, (Strong, Emphasis, MarkedSpan, Footnote, Quoted, LeadIn)):
                 walk_inline(node.children)
 
     def walk(nodes: Iterable[Node]) -> None:

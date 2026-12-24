@@ -33,11 +33,14 @@ from .nodes import (
     ListItem,
     MathBlock,
     Node,
+    LeadIn,
     Paragraph,
     RawBlock,
     Section,
+    Strong,
     Table,
     TableCell,
+    Text,
 )
 from .read_config import ReadConfig
 
@@ -215,7 +218,10 @@ class MarkdownParser:
                 continue
 
             consumed = self._paragraph_length(lines, i, ctx)
-            nodes.append(Paragraph(children=ctx.read_inline(lines[i : i + consumed])))
+            children = ctx.read_inline(lines[i : i + consumed])
+            if ctx.settings.paragraphs.lead_ins:
+                children = _read_lead_in(children, ctx.settings.paragraphs.lead_in_qualifiers)
+            nodes.append(Paragraph(children=children))
             i += consumed
         return nodes
 
@@ -461,6 +467,53 @@ class MarkdownParser:
             else:
                 alignments.append("l")
         return alignments
+
+
+def _read_lead_in(children: list[Inline], qualifiers: Sequence[str]) -> list[Inline]:
+    """Read strong emphasis that opens a paragraph as the lead-in of the paragraph.
+
+    A final period of the label, inside or after the emphasis, belongs to the lead-in, as do
+    the spaces after it and a qualifier in parentheses that one of the patterns matches.
+
+    Examples
+    --------
+    >>> _read_lead_in([Strong([Text("Method.")]), Text(" We measure.")], [])
+    [LeadIn(children=[Text(text='Method', literal=False)], qualifier=None, qualifier_text=None), Text(text='We measure.', literal=False)]
+    """
+    if not children or not isinstance(children[0], Strong):
+        return children
+    label = list(children[0].children)
+    if label and isinstance(label[-1], Text) and label[-1].text.endswith("."):
+        trimmed = label[-1].text[:-1]
+        label[-1:] = [Text(trimmed)] if trimmed else []
+    if not label:
+        return children
+    rest = list(children[1:])
+    qualifier = qualifier_text = None
+    if rest and isinstance(rest[0], Text):
+        text = rest[0].text
+        match = _LEAD_IN_QUALIFIED.match(text)
+        selected = match and _qualifier(match.group("text"), qualifiers)
+        if match and selected is not None:
+            qualifier, qualifier_text = selected, match.group("text")
+        else:
+            match = _LEAD_IN_END.match(text)
+        remainder = text[match.end() :] if match else text
+        rest[0:1] = [Text(remainder)] if remainder else []
+    return [LeadIn(children=label, qualifier=qualifier, qualifier_text=qualifier_text), *rest]
+
+
+_LEAD_IN_END = re.compile(r"\s*\.?\s*")
+_LEAD_IN_QUALIFIED = re.compile(r"\s*\.?\s*\((?P<text>[^()]*)\)\s*\.?\s*")
+
+
+def _qualifier(text: str, patterns: Sequence[str]) -> str | None:
+    """Return the qualifier that the first matching pattern selects in a text, or ``None``."""
+    for pattern in patterns:
+        match = re.fullmatch(pattern, text)
+        if match:
+            return (match.group(1) if match.re.groups else None) or match.group(0)
+    return None
 
 
 def _lines_until(lines: Sequence[LineView], start: int, end: int) -> int:

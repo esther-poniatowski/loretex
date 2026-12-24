@@ -8,6 +8,7 @@ LaTeX writer live in :mod:`loretex.conversion.latex_config`.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
+import re
 from typing import Any, Mapping
 
 from ._settings import build_group, ensure_known_keys, ensure_mapping, group_to_dict
@@ -44,9 +45,45 @@ class ReadHeadingConfig:
 
 @dataclass(frozen=True)
 class ReadInlineConfig:
-    """Markers of the marked spans, by the name under which a writer renders each span."""
+    """Markers of the marked spans, and the reading of straight double quotes.
+
+    Parameters
+    ----------
+    marked_spans : Mapping[str, str]
+        Marker of each marked span, by the name under which a writer renders the span.
+    straight_quotes : bool
+        Whether a text between two straight double quotes, ``"text"``, is a quotation.
+    """
 
     marked_spans: Mapping[str, str] = field(default_factory=lambda: {"highlight": "=="})
+    straight_quotes: bool = False
+
+
+@dataclass(frozen=True)
+class ReadParagraphConfig:
+    """Reading of the lead-in that opens a paragraph.
+
+    Parameters
+    ----------
+    lead_ins : bool
+        Whether strong emphasis that opens a paragraph is the lead-in of the paragraph, such as
+        ``**Method.** We measure``; a final period, inside or after the emphasis, belongs to the
+        lead-in.
+    lead_in_qualifiers : tuple[str, ...]
+        Regular expressions of a qualifier written in parentheses after a lead-in, such as
+        ``draft`` in ``**Method** (draft).``; each pattern matches the whole text between the
+        parentheses, and its first group, if any, is the qualifier.
+    """
+
+    lead_ins: bool = False
+    lead_in_qualifiers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReadCitationConfig:
+    """Reading of citation keys written in brackets without ``@``, such as ``[doe2020]``."""
+
+    bare_key_pattern: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,7 +126,9 @@ class ReadConfig:
 
     parsing: ParsingConfig = field(default_factory=ParsingConfig)
     headings: ReadHeadingConfig = field(default_factory=ReadHeadingConfig)
+    paragraphs: ReadParagraphConfig = field(default_factory=ReadParagraphConfig)
     inline: ReadInlineConfig = field(default_factory=ReadInlineConfig)
+    citations: ReadCitationConfig = field(default_factory=ReadCitationConfig)
     cross_references: ReadCrossReferenceConfig = field(default_factory=ReadCrossReferenceConfig)
     code_blocks: ReadCodeBlockConfig = field(default_factory=ReadCodeBlockConfig)
     labels: ReadLabelConfig = field(default_factory=ReadLabelConfig)
@@ -117,6 +156,14 @@ class ReadConfig:
         markers = list(config.inline.marked_spans.values())
         if len(set(markers)) != len(markers) or "" in markers:
             raise ValueError(f"{context}.inline.marked_spans needs distinct, nonempty markers")
+        patterns = [*config.paragraphs.lead_in_qualifiers]
+        if config.citations.bare_key_pattern is not None:
+            patterns.append(config.citations.bare_key_pattern)
+        for pattern in patterns:
+            try:
+                re.compile(pattern)
+            except re.error as error:
+                raise ValueError(f"{context}: invalid pattern {pattern!r}: {error}") from error
         return config
 
     def to_dict(self) -> dict[str, Any]:
@@ -127,7 +174,9 @@ class ReadConfig:
 _GROUP_CLASSES: dict[str, type] = {
     "parsing": ParsingConfig,
     "headings": ReadHeadingConfig,
+    "paragraphs": ReadParagraphConfig,
     "inline": ReadInlineConfig,
+    "citations": ReadCitationConfig,
     "cross_references": ReadCrossReferenceConfig,
     "code_blocks": ReadCodeBlockConfig,
     "labels": ReadLabelConfig,

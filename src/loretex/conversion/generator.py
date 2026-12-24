@@ -19,6 +19,7 @@ from .nodes import (
     HorizontalRule,
     Image,
     Inline,
+    LeadIn,
     LineBreak,
     Link,
     List,
@@ -29,6 +30,7 @@ from .nodes import (
     Node,
     NodeVisitor,
     Paragraph,
+    Quoted,
     RawBlock,
     RawInline,
     Section,
@@ -358,6 +360,21 @@ class LaTeXGenerator(NodeVisitor[str]):
         if node.alias is not None:
             return prefix + wiki_links.format_alias(node.identifier, node.alias)
         return prefix + wiki_links.format_link(node.identifier)
+
+    def visit_quoted(self, node: Quoted) -> str:
+        """Write a quotation with the configured template."""
+        text = self.render_inlines(node.children)
+        return self._config.inline.quotation_template.format(text=text)
+
+    def visit_lead_in(self, node: LeadIn) -> str:
+        """Write the lead-in of a paragraph with its template, qualified or not."""
+        label = self.render_inlines(node.children)
+        paragraphs = self._config.paragraphs
+        if node.qualifier is not None:
+            return paragraphs.qualified_lead_in_template.format(
+                label=label, qualifier=node.qualifier
+            )
+        return paragraphs.lead_in_template.format(label=label)
 
     # --- Helpers -----------------------------------------------
 

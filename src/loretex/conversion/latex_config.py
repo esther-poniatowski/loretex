@@ -124,6 +124,19 @@ class InlineConfig:
         default_factory=lambda: dict(DEFAULT_TEXT_ESCAPE_MAP)
     )
     character_normalization: tuple[tuple[str, str], ...] = DEFAULT_CHARACTER_NORMALIZATION
+    quotation_template: str = "``{text}''"
+
+
+@dataclass(frozen=True)
+class ParagraphConfig:
+    """Templates of the lead-in that opens a paragraph.
+
+    ``{label}`` stands for the label and ``{qualifier}`` for its qualifier. The defaults keep the
+    strong label with its period, so that reading the lead-ins changes no output by itself.
+    """
+
+    lead_in_template: str = "\\textbf{{{label}.}} "
+    qualified_lead_in_template: str = "\\textbf{{{label}.}} ({qualifier}) "
 
 
 @dataclass(frozen=True)
@@ -398,6 +411,7 @@ class LaTeXConfig:
 
     headings: HeadingConfig = field(default_factory=HeadingConfig)
     inline: InlineConfig = field(default_factory=InlineConfig)
+    paragraphs: ParagraphConfig = field(default_factory=ParagraphConfig)
     links: LinkConfig = field(default_factory=LinkConfig)
     cross_references: CrossReferenceConfig = field(default_factory=CrossReferenceConfig)
     citations: CitationConfig = field(default_factory=CitationConfig)
@@ -449,6 +463,7 @@ class LaTeXConfig:
 _GROUP_CLASSES: dict[str, type] = {
     "headings": HeadingConfig,
     "inline": InlineConfig,
+    "paragraphs": ParagraphConfig,
     "links": LinkConfig,
     "cross_references": CrossReferenceConfig,
     "citations": CitationConfig,

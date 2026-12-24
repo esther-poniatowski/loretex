@@ -189,6 +189,38 @@ class Link(Node):
         return visitor.visit_link(self)
 
 
+@dataclass
+class Quoted(Node):
+    """Quotation inside a paragraph, written between straight double quotes."""
+
+    children: list[Inline] = field(default_factory=list)
+
+    def accept(self, visitor: NodeVisitor[T]) -> T:
+        return visitor.visit_quoted(self)
+
+
+@dataclass
+class LeadIn(Node):
+    """Label that opens a paragraph, such as ``Method`` in ``**Method.** We measure``.
+
+    Parameters
+    ----------
+    children : list[Inline]
+        Content of the label, without its final period.
+    qualifier : str | None
+        Qualifier written in parentheses after the label, as its pattern selects it.
+    qualifier_text : str | None
+        Whole text between the parentheses, as written.
+    """
+
+    children: list[Inline] = field(default_factory=list)
+    qualifier: str | None = None
+    qualifier_text: str | None = None
+
+    def accept(self, visitor: NodeVisitor[T]) -> T:
+        return visitor.visit_lead_in(self)
+
+
 @dataclass(frozen=True)
 class CitationEntry:
     """One cited key, with its locator, such as ``p. 12``, if any."""
@@ -199,9 +231,19 @@ class CitationEntry:
 
 @dataclass
 class Citation(Node):
-    """Group of citations written in one pair of brackets, such as ``[@doe2020; @roe2021]``."""
+    """Group of citations written in one pair of brackets, such as ``[@doe2020; @roe2021]``.
+
+    Parameters
+    ----------
+    entries : list[CitationEntry]
+        Cited keys in order.
+    bare : bool
+        Whether the source writes the keys without ``@``, separated by commas, as
+        ``[doe2020, roe2021]``.
+    """
 
     entries: list[CitationEntry] = field(default_factory=list)
+    bare: bool = False
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_citation(self)
@@ -470,6 +512,8 @@ Inline = Union[
     Footnote,
     WikiLink,
     Image,
+    Quoted,
+    LeadIn,
 ]
 """Node admitted in the content of a block."""
 
@@ -583,3 +627,11 @@ class NodeVisitor(ABC, Generic[T]):
     @abstractmethod
     def visit_wiki_link(self, node: WikiLink) -> T:
         """Visit a wiki link."""
+
+    @abstractmethod
+    def visit_quoted(self, node: Quoted) -> T:
+        """Visit a quotation inside a paragraph."""
+
+    @abstractmethod
+    def visit_lead_in(self, node: LeadIn) -> T:
+        """Visit the lead-in of a paragraph."""

@@ -41,6 +41,12 @@ class MockVisitor(NodeVisitor[str]):
     def visit_code_block(self, node: CodeBlock) -> str:
         return f"code:{node.language or 'none'}"
 
+    def visit_quoted(self, node) -> str:
+        return "quoted"
+
+    def visit_lead_in(self, node) -> str:
+        return "lead_in"
+
     def visit_block_quote(self, node) -> str:
         return "quote"
 

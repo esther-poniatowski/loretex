@@ -72,13 +72,32 @@ read:
     drop_first_heading: true
 ```
 
+### `read.paragraphs`
+
+Controls the lead-in of a paragraph: strong emphasis that opens the paragraph, such as `**Method.** We measure.`.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `lead_ins` | `bool` | `false` | Read strong emphasis that opens a paragraph as its lead-in. A final period, inside or after the emphasis, belongs to the lead-in. |
+| `lead_in_qualifiers` | `list[str]` | `[]` | Regular expressions of a qualifier written in parentheses after a lead-in, such as `draft` in `**Method** (draft).`. Each pattern matches the whole text between the parentheses, and its first group, if any, is the qualifier. |
+
+The LaTeX writer writes a lead-in with the templates of `write.latex.paragraphs`. The reader leaves a text in parentheses as text when no pattern matches it.
+
+```yaml
+read:
+  paragraphs:
+    lead_ins: true
+    lead_in_qualifiers: ["(draft|final)(?: version)?"]
+```
+
 ### `read.inline`
 
-Declares the marked spans: text between two occurrences of a marker, such as `==text==`.
+Declares the marked spans, text between two occurrences of a marker such as `==text==`, and the reading of straight double quotes.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `marked_spans` | `map[str, str]` | `{highlight: "=="}` | Name of each marked span mapped to its marker. Markers must be distinct. |
+| `straight_quotes` | `bool` | `false` | Read a text between straight double quotes, `"text"`, as a quotation, which `write.latex.inline.quotation_template` writes. |
 
 The reader records the name of each span. Each writer renders the span by its name, as `write.latex.inline.marked_spans` does. Longer markers are read before shorter ones. An empty map reads no marked span.
 
@@ -89,6 +108,16 @@ read:
       highlight: "=="
       underline: "++"
 ```
+
+### `read.citations`
+
+Controls the citation keys written in brackets without `@`, such as `[doe2020, roe2021]`.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `bare_key_pattern` | `str \| null` | `null` | Regular expression of one key. When brackets hold keys that match it, separated by commas and not followed by `(`, the reader reads them as a citation group. |
+
+The reader reads the citations of `[@key]` in every case, and the LaTeX writer writes both forms with `write.latex.citations`.
 
 ### `read.cross_references`
 
@@ -208,6 +237,7 @@ Controls inline formatting: bold, italic, code, line breaks, math, marked spans,
 | `texttt_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences inside `\texttt{}`. |
 | `text_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences of literal text. An empty map leaves literal text unescaped. |
 | `character_normalization` | `list[list[str, str]]` | *(see below)* | Pairs `[source_char, replacement]` applied to literal text and to raw TeX. |
+| `quotation_template` | `str` | ``"``{text}''"`` | Template of a quotation read by `read.inline.straight_quotes`. `{text}` stands for its content. |
 
 When the writer settings give no template to the name of a marked span, the writer writes the content of the span alone.
 
@@ -246,6 +276,25 @@ write:
       marked_spans:
         highlight: "\\hl{{{text}}}"
       inline_math_template: "${content}$"
+```
+
+### `write.latex.paragraphs`
+
+Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for the label, without its final period, and `{qualifier}` for its qualifier.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `lead_in_template` | `str` | `"\\textbf{{{label}.}} "` | Template of a lead-in without a qualifier. |
+| `qualified_lead_in_template` | `str` | `"\\textbf{{{label}.}} ({qualifier}) "` | Template of a lead-in with a qualifier. |
+
+The defaults keep the strong label with one final period, so that reading the lead-ins changes no output by itself.
+
+```yaml
+write:
+  latex:
+    paragraphs:
+      lead_in_template: "\\lead{{{label}}} "
+      qualified_lead_in_template: "\\lead[{qualifier}]{{{label}}} "
 ```
 
 ### `write.latex.links`

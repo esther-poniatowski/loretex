@@ -38,6 +38,7 @@ from .nodes import (
     MarkedSpan,
     Math,
     Node,
+    Quoted,
     RawInline,
     Strong,
     Text,
@@ -114,6 +115,13 @@ Text(text=' 50%', literal=False)]
             if prefixes
             else None
         )
+        bare = self._config.citations.bare_key_pattern
+        self._bare_citation_pattern = (
+            re.compile(rf"\[((?:{bare})(?:,\s*(?:{bare}))*)\](?!\()") if bare else None
+        )
+        self._quote_pattern = (
+            re.compile(r'"([^"]+)"') if self._config.inline.straight_quotes else None
+        )
         # Longer markers first, so that "===" is read before "==".
         self._markers = sorted(
             self._config.inline.marked_spans.items(), key=lambda item: len(item[1]), reverse=True
@@ -180,6 +188,10 @@ Text(text=' 50%', literal=False)]
             lambda m: _leaf(nodes, Image(source_path=m.group(1), width_px=int(m.group(2)))),
         )
         text = _substitute(self._citation_pattern, text, lambda m: self._citation(m, nodes))
+        if self._bare_citation_pattern is not None:
+            text = _substitute(
+                self._bare_citation_pattern, text, lambda m: self._bare_citation(m, nodes)
+            )
         if self._cross_reference_pattern is not None:
             text = _substitute(
                 self._cross_reference_pattern,
@@ -192,6 +204,8 @@ Text(text=' 50%', literal=False)]
             text,
             lambda m: _leaf(nodes, Link(url=m.group(1), form="auto")),
         )
+        if self._quote_pattern is not None:
+            text = _substitute(self._quote_pattern, text, _enclose(nodes, Quoted))
         text = _substitute(self._bold_pattern, text, _enclose(nodes, Strong))
         text = _substitute(self._italic_star_pattern, text, _enclose(nodes, Emphasis))
         return _substitute(self._italic_underscore_pattern, text, _enclose(nodes, Emphasis))
@@ -213,6 +227,11 @@ Text(text=' 50%', literal=False)]
         if not entries:
             return match.group(1)
         return _leaf(nodes, Citation(entries))
+
+    def _bare_citation(self, match: re.Match[str], nodes: list[Node]) -> str:
+        """Read citation keys written in brackets without ``@``, separated by commas."""
+        keys = [key.strip() for key in match.group(1).split(",")]
+        return _leaf(nodes, Citation([CitationEntry(key) for key in keys], bare=True))
 
     def _footnote(self, match: re.Match[str], nodes: list[Node]) -> str | None:
         """Read the definition of a footnote at its reference.

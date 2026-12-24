@@ -26,6 +26,7 @@ from .nodes import (
     HorizontalRule,
     Image,
     Inline,
+    LeadIn,
     LineBreak,
     Link,
     List,
@@ -36,6 +37,7 @@ from .nodes import (
     Node,
     NodeVisitor,
     Paragraph,
+    Quoted,
     RawBlock,
     RawInline,
     Section,
@@ -266,6 +268,8 @@ class MarkdownWriter(NodeVisitor[str]):
 
     def visit_citation(self, node: Citation) -> str:
         """Write a citation group, each key with its locator, separated by semicolons."""
+        if node.bare:
+            return "[" + ", ".join(entry.key for entry in node.entries) + "]"
         entries = [
             f"@{entry.key}" + (f", {entry.locator}" if entry.locator is not None else "")
             for entry in node.entries
@@ -286,6 +290,16 @@ class MarkdownWriter(NodeVisitor[str]):
         prefix = "!" if node.embed else ""
         alias = f"|{node.alias}" if node.alias is not None else ""
         return f"{prefix}[[{node.target}{alias}]]"
+
+
+    def visit_quoted(self, node: Quoted) -> str:
+        """Write a quotation between straight double quotes."""
+        return f'"{self.render_inlines(node.children)}"'
+
+    def visit_lead_in(self, node: LeadIn) -> str:
+        """Write a lead-in as strong emphasis ending with a period, then its qualifier."""
+        qualifier = f" ({node.qualifier_text})" if node.qualifier_text is not None else ""
+        return f"**{self.render_inlines(node.children)}.**{qualifier} "
 
 
 def _prefix_lines(text: str, first: str, rest: str) -> str:
