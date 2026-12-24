@@ -5,15 +5,15 @@ This document provides practical examples for all major features.
 ## 1. Quick Start (Single File)
 
 ```bash
-loretex convert-file notes.md
+metaplasmos convert-file notes.md
 ```
 
 ```bash
-loretex convert-file notes.md --output notes.tex
+metaplasmos convert-file notes.md --output notes.tex
 ```
 
 ```python
-from loretex import convert_string
+from metaplasmos import convert_string
 
 latex = convert_string("# Title\n\nSome **bold** text.")
 ```
@@ -32,7 +32,7 @@ chapters:
 ```
 
 ```bash
-loretex convert --spec spec.yml
+metaplasmos convert --spec spec.yml
 ```
 
 ## 3. Template Assembly (main.tex)
@@ -133,7 +133,7 @@ write:
         warning: warningbox
 ```
 
-Ensure `loretex-callouts.sty` and its `icons/` folder are available to LaTeX at compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
+Ensure `metaplasmos-callouts.sty` and its `icons/` folder are available to LaTeX at compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
 
 ## 7. Headings & Labels
 
@@ -341,7 +341,7 @@ Produces:
 ## 18. Transforms (Plugin Hook)
 
 ```python
-from loretex.conversion import (
+from metaplasmos.conversion import (
     Document,
     Paragraph,
     Text,

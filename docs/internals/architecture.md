@@ -1,17 +1,17 @@
 # Architecture
 
-This document describes how Loretex is structured and how its components interact.
+This document describes how Metaplasmos is structured and how its components interact.
 
 ## Overview
 
-Loretex is organized into a small set of modules, each with a single responsibility:
+Metaplasmos is organized into a small set of modules, each with a single responsibility:
 
-- `loretex.conversion`: Markdown → LaTeX engine (block parser, inline parser, document model, generator).
-- `loretex.pipeline`: Template rendering and `main.tex` assembly.
-- `loretex.api`: Public API (simple entry points).
-- `loretex.config`: Spec parsing and validation.
-- `loretex.cli`: Command-line interface.
-- `loretex.latex`: Packaged LaTeX assets (callouts style and icons).
+- `metaplasmos.conversion`: Markdown → LaTeX engine (block parser, inline parser, document model, generator).
+- `metaplasmos.pipeline`: Template rendering and `main.tex` assembly.
+- `metaplasmos.api`: Public API (simple entry points).
+- `metaplasmos.config`: Spec parsing and validation.
+- `metaplasmos.cli`: Command-line interface.
+- `metaplasmos.latex`: Packaged LaTeX assets (callouts style and icons).
 
 The system is designed for:
 
@@ -22,7 +22,7 @@ The system is designed for:
 
 ## Component Roles
 
-### 1. Conversion Engine (`loretex.conversion`)
+### 1. Conversion Engine (`metaplasmos.conversion`)
 
 **Modules:**
 
@@ -54,7 +54,7 @@ The system is designed for:
 - `registry.py` / `transforms.py`:
   - Optional AST transform registry and pipeline.
 
-### 2. Pipeline (`loretex.pipeline`)
+### 2. Pipeline (`metaplasmos.pipeline`)
 
 - `templates.py`:
   - Simple placeholder replacement (`{{content}}`, `{{title}}`, etc.).
@@ -63,17 +63,17 @@ The system is designed for:
   - Generates `main.tex` from a template and `\input{...}` lines for chapter files.
   - Template placeholders include `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, plus `{{document_font}}`, `{{callout_title_font}}`, and `{{callout_body_font}}`.
 
-### 3. Public API (`loretex.api`)
+### 3. Public API (`metaplasmos.api`)
 
 - `convert_string`, `convert_file`, `convert_spec` provide stable high-level entry points.
 - Also responsible for spec validation and triggering optional assembly.
 
-### 4. Config and Validation (`loretex.config`)
+### 4. Config and Validation (`metaplasmos.config`)
 
 - `params.py`: structured representation of spec configuration.
 - `validate.py`: schema validation with friendly errors.
 
-### 5. CLI (`loretex.cli`)
+### 5. CLI (`metaplasmos.cli`)
 
 - Thin wrapper around API for user-facing commands.
 
@@ -111,7 +111,7 @@ The system is designed for:
   - Customize layout of `main.tex` with placeholders.
 
 - **LaTeX Assets**:
-  - Packaged callout style file and icons under `loretex/latex/`.
+  - Packaged callout style file and icons under `metaplasmos/latex/`.
 
 ## Design Principles Applied
 

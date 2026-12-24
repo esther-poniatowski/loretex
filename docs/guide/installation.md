@@ -7,11 +7,11 @@
 
 ## Using pip
 
-Loretex reads Markdown through [Merismos](https://github.com/esther-poniatowski/merismos). Merismos installs first, from its repository, at the release that Loretex pins:
+Metaplasmos reads Markdown through [Merismos](https://github.com/esther-poniatowski/merismos). Merismos installs first, from its repository, at the release that Metaplasmos pins:
 
 ```sh
 pip install "merismos @ git+https://github.com/esther-poniatowski/merismos.git@d8b2396a9c4330e3d87bf1906e964bc13c58ea08"
-pip install git+https://github.com/esther-poniatowski/loretex.git
+pip install git+https://github.com/esther-poniatowski/metaplasmos.git
 ```
 
 ## Using conda
@@ -19,7 +19,7 @@ pip install git+https://github.com/esther-poniatowski/loretex.git
 The package is available on the `eresthanaconda` channel:
 
 ```sh
-conda install -c eresthanaconda loretex
+conda install -c eresthanaconda metaplasmos
 ```
 
 ## From Source
@@ -27,13 +27,13 @@ conda install -c eresthanaconda loretex
 1. Clone the repository:
 
    ```sh
-   git clone https://github.com/esther-poniatowski/loretex.git
+   git clone https://github.com/esther-poniatowski/metaplasmos.git
    ```
 
 2. Create a dedicated environment and install:
 
    ```sh
-   cd loretex
+   cd metaplasmos
    conda env create -f environment.yml
-   conda activate loretex
+   conda activate metaplasmos
    ```

@@ -1,4 +1,4 @@
-# Contributing to "loretex"
+# Contributing to "metaplasmos"
 
 > [!IMPORTANT]
 > To contribute effectively, please conform to those guidelines and use the provided templates.
@@ -21,23 +21,23 @@ Contributions to the codebase should be developed in a local clone of the reposi
 
    ```sh
    cd /path/to/local/directory
-   git clone git@github.com:esther-poniatowski/loretex.git
+   git clone git@github.com:esther-poniatowski/metaplasmos.git
    ```
 
 2. Create a virtual environment containing the development dependencies:
 
    ```sh
-   cd  loretex
+   cd  metaplasmos
    conda env create -f environment.yml
    ```
 
-   By default, the environment will be named `loretex`, as specified in the `environment.yml` file. This name can be modified by passing the `-n` option.
+   By default, the environment will be named `metaplasmos`, as specified in the `environment.yml` file. This name can be modified by passing the `-n` option.
 
 3. Register the packages in "editable mode":
 
    ```sh
-   conda activate loretex
-   pip install -e /src/loretex
+   conda activate metaplasmos
+   pip install -e /src/metaplasmos
    ```
 
 ### Using the Commit Message Template

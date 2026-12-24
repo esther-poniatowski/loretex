@@ -2,7 +2,7 @@
 
 ## Overview
 
-Loretex reads its settings from two blocks of a YAML file:
+Metaplasmos reads its settings from two blocks of a YAML file:
 
 - `read` changes how the Markdown source is read into the document model, whatever the output format;
 - `write` holds the settings of each writer: `write.latex` for the LaTeX that the LaTeX writer produces, and `write.markdown` for the Obsidian Markdown that the Markdown writer produces.
@@ -11,9 +11,9 @@ The two blocks appear in three places with one schema:
 
 - at the top level of a spec, for every chapter;
 - in a chapter entry of a spec, where they override the top-level blocks key by key;
-- in the settings file that `loretex convert-file --config` reads.
+- in the settings file that `metaplasmos convert-file --config` reads.
 
-Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/loretex/conversion/read_config.py`), `LaTeXConfig` (`src/loretex/conversion/latex_config.py`) and `MarkdownConfig` (`src/loretex/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
+Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/metaplasmos/conversion/read_config.py`), `LaTeXConfig` (`src/metaplasmos/conversion/latex_config.py`) and `MarkdownConfig` (`src/metaplasmos/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
 
 ```yaml
 read:
@@ -567,7 +567,7 @@ write:
       document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
 ```
 
-Loretex ships a default callouts style file and icons under `loretex/latex/`. The `loretex-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
+Metaplasmos ships a default callouts style file and icons under `metaplasmos/latex/`. The `metaplasmos-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
 
 ---
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import importlib
 import io
 import os
 import subprocess
@@ -40,6 +41,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKING_SOURCE = REPO_ROOT / "src"
 PLANTED_LINE = "% parity harness: planted difference"
+PACKAGE_NAMES = ("metaplasmos", "loretex")
+"""Name of the package, then its name before the rename, which older baseline commits hold."""
 
 
 class HarnessError(Exception):
@@ -112,10 +115,14 @@ def run_one(spec_path: Path, output_dir: Path, package_root: Path, migrate: bool
         If the imported package lies outside ``package_root``, or if an output path of the
         specification leaves the output folder.
     """
-    import loretex
-    from loretex.api import convert_spec
+    # A baseline commit from before the rename holds the package under its former name.
+    package_name = next(
+        name for name in PACKAGE_NAMES if (package_root / name / "__init__.py").exists()
+    )
+    package = importlib.import_module(package_name)
+    convert_spec = importlib.import_module(f"{package_name}.api").convert_spec
 
-    imported = Path(loretex.__file__).resolve()
+    imported = Path(package.__file__).resolve()
     if package_root.resolve() not in imported.parents:
         raise HarnessError(f"imported {imported}, expected a package under {package_root}")
     spec = yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}
@@ -167,7 +174,8 @@ def extract_baseline(ref: str, destination: Path) -> Path:
     Returns
     -------
     Path
-        The folder that holds the package ``loretex`` of the baseline.
+        The folder that holds the package of the baseline, ``metaplasmos`` or, before the
+        rename, ``loretex``.
 
     Raises
     ------
@@ -246,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
 
     comparisons: list[Comparison] = []
     try:
-        with tempfile.TemporaryDirectory(prefix="loretex-parity-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="metaplasmos-parity-") as temporary:
             root = Path(temporary)
             baseline_source = extract_baseline(baseline_ref, root / "baseline-source")
             for index, spec in enumerate(specs):

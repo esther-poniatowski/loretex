@@ -1,2 +1,2 @@
-include src/loretex/latex/*.sty
-recursive-include src/loretex/latex/icons/pdf *.pdf
+include src/metaplasmos/latex/*.sty
+recursive-include src/metaplasmos/latex/icons/pdf *.pdf

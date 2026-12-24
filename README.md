@@ -1,8 +1,8 @@
-# Loretex
+# Metaplasmos
 
 [![Conda](https://img.shields.io/badge/conda-eresthanaconda--channel-blue)](docs/guide/installation.md)
 [![Maintenance](https://img.shields.io/maintenance/yes/2026)]()
-[![Last Commit](https://img.shields.io/github/last-commit/esther-poniatowski/loretex)](https://github.com/esther-poniatowski/loretex/commits/main)
+[![Last Commit](https://img.shields.io/github/last-commit/esther-poniatowski/metaplasmos)](https://github.com/esther-poniatowski/metaplasmos/commits/main)
 [![Python](https://img.shields.io/badge/python-supported-blue)](https://www.python.org/)
 [![License: GPL](https://img.shields.io/badge/License-GPL-yellow.svg)](https://opensource.org/licenses/GPL-3.0)
 
@@ -22,7 +22,7 @@ Converts modular Markdown notes into structured LaTeX documents.
 
 ## Overview
 
-Loretex converts Markdown notes into LaTeX through a configurable pipeline, bridging the simplicity of Markdown drafting with the precision of LaTeX typesetting.
+Metaplasmos converts Markdown notes into LaTeX through a configurable pipeline, bridging the simplicity of Markdown drafting with the precision of LaTeX typesetting.
 
 ### Motivation
 
@@ -57,13 +57,13 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 Convert a single Markdown file:
 
 ```sh
-loretex convert-file notes.md --output notes.tex
+metaplasmos convert-file notes.md --output notes.tex
 ```
 
 Convert multiple chapters from a YAML spec:
 
 ```sh
-loretex convert --spec spec.yml
+metaplasmos convert --spec spec.yml
 ```
 
 ---
@@ -80,7 +80,7 @@ loretex convert --spec spec.yml
 | [Development](docs/guide/development.md) | Developer notes, integration tests |
 | [Release Checklist](docs/guide/release-checklist.md) | Pre-release verification steps |
 
-Full API documentation and rendered guides are also available at [esther-poniatowski.github.io/loretex](https://esther-poniatowski.github.io/loretex/).
+Full API documentation and rendered guides are also available at [esther-poniatowski.github.io/metaplasmos](https://esther-poniatowski.github.io/metaplasmos/).
 
 ---
 

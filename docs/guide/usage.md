@@ -1,6 +1,6 @@
 # Usage
 
-Loretex converts Markdown notes into LaTeX through two modes: single-file conversion and spec-based multi-chapter builds. The CLI and the Python API expose the same functionality.
+Metaplasmos converts Markdown notes into LaTeX through two modes: single-file conversion and spec-based multi-chapter builds. The CLI and the Python API expose the same functionality.
 
 For the full list of commands and options, see [CLI Reference](cli-reference.md). For conversion rules and formatting options, see [Configuration](configuration.md).
 
@@ -9,19 +9,19 @@ For the full list of commands and options, see [CLI Reference](cli-reference.md)
 Convert one Markdown file to LaTeX (output to stdout by default):
 
 ```sh
-loretex convert-file notes.md
+metaplasmos convert-file notes.md
 ```
 
 Write the result to a file:
 
 ```sh
-loretex convert-file notes.md --output notes.tex
+metaplasmos convert-file notes.md --output notes.tex
 ```
 
 Pass a YAML settings file and set the anchor level:
 
 ```sh
-loretex convert-file notes.md --config settings.yaml --anchor 2
+metaplasmos convert-file notes.md --config settings.yaml --anchor 2
 ```
 
 ## Spec-Based Conversion
@@ -39,7 +39,7 @@ chapters:
 ```
 
 ```sh
-loretex convert --spec spec.yml
+metaplasmos convert --spec spec.yml
 ```
 
 The paths written in a spec are relative to the folder of the spec, not to the current folder.
@@ -87,7 +87,7 @@ chapters:
 
 Title files are auxiliary outputs. Template assembly adds only chapter outputs to the generated `\input{...}` sequence.
 
-Loretex converts every chapter and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Loretex also rejects duplicate target paths before writing. Filesystem replacement remains one operation per target; the output set is not a multi-file filesystem transaction.
+Metaplasmos converts every chapter and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Metaplasmos also rejects duplicate target paths before writing. Filesystem replacement remains one operation per target; the output set is not a multi-file filesystem transaction.
 
 ## Template Assembly
 
@@ -137,7 +137,7 @@ chapters:
 User-defined transforms register in the transform registry and apply during conversion:
 
 ```python
-from loretex.conversion import (
+from metaplasmos.conversion import (
     Document,
     Paragraph,
     Text,
@@ -160,7 +160,7 @@ A transform is any callable that accepts a `Document` and returns a new `Documen
 The same conversion functionality is accessible programmatically:
 
 ```python
-from loretex import convert_string, convert_file, convert_spec
+from metaplasmos import convert_string, convert_file, convert_spec
 
 latex = convert_string("# Title\n\nSome **bold** text.")
 markdown = convert_string("# Title\n\nSome **bold** text.", to="markdown")

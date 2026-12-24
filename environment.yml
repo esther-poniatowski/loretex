@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------------------------------
-# Conda Environment Specification for the Loretex Package
+# Conda Environment Specification for the Metaplasmos Package
 #
 # To create the environment, run:
 # ```sh
@@ -8,14 +8,14 @@
 #
 # To activate the environment, run:
 # ```sh
-# conda activate loretex
+# conda activate metaplasmos
 # ```
 #
 # Notes:
 #
 # - Alternative markdown parser: `mistune`.
 # --------------------------------------------------------------------------------------------------
-name: loretex
+name: metaplasmos
 channels:
   - conda-forge
   - defaults

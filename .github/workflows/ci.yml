@@ -26,11 +26,11 @@ jobs:
       - name: Check formatting (black)
         run: black --check --config config/tools/black.toml src/ tests/
       - name: Run linter (pylint)
-        run: pylint --rcfile=config/tools/pylintrc.ini src/loretex/
+        run: pylint --rcfile=config/tools/pylintrc.ini src/metaplasmos/
       - name: Run type checker (mypy)
         run: mypy --config-file config/tools/mypy.ini src/
       - name: Run tests
-        run: pytest tests/ -v --cov=loretex --cov-report=xml
+        run: pytest tests/ -v --cov=metaplasmos --cov-report=xml
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:

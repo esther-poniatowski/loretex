@@ -2,16 +2,16 @@
 
 Package entry point and modules outside any subpackage.
 
-## loretex
+## metaplasmos
 
 ```{eval-rst}
-.. autofunction:: loretex.info
+.. autofunction:: metaplasmos.info
 ```
 
 ## Api
 
 ```{eval-rst}
-.. automodule:: loretex.api
+.. automodule:: metaplasmos.api
    :members:
    :undoc-members:
    :show-inheritance:
@@ -20,7 +20,7 @@ Package entry point and modules outside any subpackage.
 ## Command Line
 
 ```{eval-rst}
-.. automodule:: loretex.cli
+.. automodule:: metaplasmos.cli
    :members:
    :undoc-members:
    :show-inheritance:

@@ -3,7 +3,7 @@
 ## Assembly
 
 ```{eval-rst}
-.. automodule:: loretex.pipeline.assembly
+.. automodule:: metaplasmos.pipeline.assembly
    :members:
    :undoc-members:
    :show-inheritance:
@@ -12,7 +12,7 @@
 ## Templates
 
 ```{eval-rst}
-.. automodule:: loretex.pipeline.templates
+.. automodule:: metaplasmos.pipeline.templates
    :members:
    :undoc-members:
    :show-inheritance:

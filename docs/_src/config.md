@@ -3,7 +3,7 @@
 ## Exceptions
 
 ```{eval-rst}
-.. automodule:: loretex.config.exceptions
+.. automodule:: metaplasmos.config.exceptions
    :members:
    :undoc-members:
    :show-inheritance:
@@ -12,7 +12,7 @@
 ## Params
 
 ```{eval-rst}
-.. automodule:: loretex.config.params
+.. automodule:: metaplasmos.config.params
    :members:
    :undoc-members:
    :show-inheritance:
@@ -21,7 +21,7 @@
 ## Validate
 
 ```{eval-rst}
-.. automodule:: loretex.config.validate
+.. automodule:: metaplasmos.config.validate
    :members:
    :undoc-members:
    :show-inheritance:

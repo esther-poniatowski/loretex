@@ -1,4 +1,4 @@
-# Loretex
+# Metaplasmos
 
 Converts modular Markdown notes into structured LaTeX documents.
 

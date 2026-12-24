@@ -3,7 +3,7 @@
 ## Input and Output
 
 ```{eval-rst}
-.. automodule:: loretex.utils.io
+.. automodule:: metaplasmos.utils.io
    :members:
    :undoc-members:
    :show-inheritance:

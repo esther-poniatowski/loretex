@@ -16,8 +16,8 @@ script reproduces three rules of the former reading:
 
 Usage::
 
-    python scripts/migrate_spec.py loretex.yml            # print the rewritten specification
-    python scripts/migrate_spec.py loretex.yml --write    # replace the file; drops comments
+    python scripts/migrate_spec.py metaplasmos.yml            # print the rewritten specification
+    python scripts/migrate_spec.py metaplasmos.yml --write    # replace the file; drops comments
 
 Exit status: 0 on success, 2 when the file is no specification of the former format.
 """

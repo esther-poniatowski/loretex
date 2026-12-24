@@ -2,7 +2,7 @@
 title: Complex Document
 tags:
   - test
-  - loretex
+  - metaplasmos
 ---
 
 # Introduction

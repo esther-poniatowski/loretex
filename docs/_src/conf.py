@@ -1,5 +1,5 @@
 """
-Sphinx configuration for LoreTeX API documentation.
+Sphinx configuration for Metaplasmos API documentation.
 
 Sphinx scope is restricted to the API tree under this directory. The prose
 documentation (docs/index.md, docs/guide/, docs/internals/, docs/adr/) is
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.abspath("../../src"))
 
 # -- Project information -----------------------------------------------------
 
-project = "LoreTeX"
+project = "Metaplasmos"
 copyright = "2025, Esther Poniatowski"
 author = "Esther Poniatowski"
 release = "0.1.0"
@@ -82,8 +82,8 @@ intersphinx_mapping = {
 # -- Markdown builder configuration ------------------------------------------
 
 # Emit explicit `<a id="...">` anchors at section and signature boundaries so
-# the cross-references autodoc generates (e.g. `#module-loretex`,
-# `#loretex.Example`) actually resolve on GitHub.
+# the cross-references autodoc generates (e.g. `#module-metaplasmos`,
+# `#metaplasmos.Example`) actually resolve on GitHub.
 markdown_anchor_sections = True
 markdown_anchor_signatures = True
 
