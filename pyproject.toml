@@ -37,6 +37,7 @@ dependencies = [
     "attrs",             # Data classes and validation
     "typer",             # CLI interface
     "rich",              # Improved CLI output formatting
+    "merismos>=0.2,<1",  # Markdown regions under the contract merismos:span-kinds@1
 ]
 
 [project.optional-dependencies]

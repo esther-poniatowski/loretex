@@ -41,9 +41,20 @@ class Node(ABC):
 
 @dataclass
 class Text(Node):
-    """Literal text, which a writer escapes for its output format."""
+    """Literal text, which a writer escapes for its output format.
+
+    Parameters
+    ----------
+    text : str
+        Characters of the text.
+    literal : bool
+        Whether the source escapes the characters, as ``\\_`` does, so that a writer escapes
+        every special character of its format. Prose written for LaTeX may hold raw commands, so
+        a writer escapes only a few characters of the other texts.
+    """
 
     text: str
+    literal: bool = False
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_text(self)
@@ -80,9 +91,18 @@ class Code(Node):
 
 @dataclass
 class Math(Node):
-    """Inline equation, whose content is TeX mathematics."""
+    """Equation inside a paragraph, whose content is TeX mathematics.
+
+    Parameters
+    ----------
+    content : str
+        TeX between the delimiters.
+    display : bool
+        Whether the source writes the equation with the display delimiter ``$$``.
+    """
 
     content: str
+    display: bool = False
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_math(self)
@@ -155,12 +175,15 @@ class Link(Node):
     identifier : str | None
         Identifier of the heading that a link to ``#heading`` targets, derived by the reader;
         ``None`` for a link to a URL.
+    embed : bool
+        Whether the source embeds the target, as ``![text](url)`` does.
     """
 
     url: str
     children: list[Inline] = field(default_factory=list)
     form: LinkForm = "text"
     identifier: str | None = None
+    embed: bool = False
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_link(self)
@@ -216,11 +239,14 @@ class WikiLink(Node):
         Text written after ``|``, if any.
     identifier : str
         Identifier derived from the target by the reader.
+    embed : bool
+        Whether the source embeds the target, as ``![[target]]`` does.
     """
 
     target: str
     alias: str | None = None
     identifier: str = ""
+    embed: bool = False
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_wiki_link(self)
@@ -240,10 +266,13 @@ class Document(Node):
     title : list[Inline] | None
         Content of the first heading of the source, which titles the document whether the
         heading stays in the body or not; ``None`` for a source without a heading.
+    front_matter : str | None
+        YAML that opens the source, when the reader sets it apart from the body.
     """
 
     children: list[Node] = field(default_factory=list)
     title: list[Inline] | None = None
+    front_matter: str | None = None
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_document(self)
@@ -316,6 +345,16 @@ class CodeBlock(Node):
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_code_block(self)
+
+
+@dataclass
+class BlockQuote(Node):
+    """Quotation that is not a callout, which holds blocks."""
+
+    children: list[Node] = field(default_factory=list)
+
+    def accept(self, visitor: NodeVisitor[T]) -> T:
+        return visitor.visit_block_quote(self)
 
 
 @dataclass
@@ -450,6 +489,10 @@ class NodeVisitor(ABC, Generic[T]):
     @abstractmethod
     def visit_code_block(self, node: CodeBlock) -> T:
         """Visit a code block."""
+
+    @abstractmethod
+    def visit_block_quote(self, node: BlockQuote) -> T:
+        """Visit a quotation."""
 
     @abstractmethod
     def visit_raw_block(self, node: RawBlock) -> T:

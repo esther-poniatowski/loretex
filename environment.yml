@@ -44,5 +44,8 @@ dependencies:
   - sphinx-markdown-builder # Markdown output builder for Sphinx
   - esbonio
   - pip:
+      # Release 0.2.0 of Merismos, which serves the contract merismos:span-kinds@1 that the
+      # conformance cases of tests/fixtures/merismos/ copy.
+      - merismos @ git+https://github.com/esther-poniatowski/merismos.git@d8b2396a9c4330e3d87bf1906e964bc13c58ea08
       - -e .
       - types-PyYAML

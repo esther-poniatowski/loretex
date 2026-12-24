@@ -71,11 +71,8 @@ class MarkdownToLaTeXConverter:
             config = self._config.with_overrides(overrides)
         else:
             config = self._config
-        if config.read.parsing.strip_yaml_front_matter:
-            source = _strip_yaml_front_matter(source)
-        source, footnotes = _extract_footnotes(source)
         generator = LaTeXGenerator(config.latex) if overrides else self._generator
-        ast = self._parser.parse(source, config.read, footnotes)
+        ast = self._parser.parse(source, config.read)
         # The title comes from the source as read, so that a transform that rebuilds the
         # document keeps it.
         title = ast.title
@@ -101,57 +98,3 @@ def convert_string(
     """
     converter = MarkdownToLaTeXConverter(config=config)
     return converter.convert_string(source, overrides)
-
-
-def _strip_yaml_front_matter(source: str) -> str:
-    """Remove the YAML front matter that opens a source, if it is closed."""
-    lines = source.splitlines()
-    if not lines:
-        return source
-    if lines[0].strip() != "---":
-        return source
-    for idx in range(1, len(lines)):
-        if lines[idx].strip() == "---":
-            return "\n".join(lines[idx + 1 :]).lstrip("\n")
-    return source
-
-
-def _extract_footnotes(source: str) -> tuple[str, dict[str, str]]:
-    """Separate the definitions of the footnotes from the rest of a source.
-
-    Returns
-    -------
-    tuple[str, dict[str, str]]
-        Source without the definitions, then the text of each footnote by its key.
-    """
-    lines = source.splitlines()
-    if not lines:
-        return source, {}
-    footnotes: dict[str, str] = {}
-    output_lines: list[str] = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if line.startswith("[^") and "]: " in line:
-            key, rest = line.split("]: ", 1)
-            key = key[2:]
-            content_lines = [rest.rstrip()]
-            i += 1
-            while i < len(lines):
-                next_line = lines[i]
-                if next_line.startswith("[^") and "]: " in next_line:
-                    break
-                if next_line.strip() == "":
-                    content_lines.append("")
-                    i += 1
-                    continue
-                if next_line.startswith("    ") or next_line.startswith("\t"):
-                    content_lines.append(next_line.strip())
-                    i += 1
-                    continue
-                break
-            footnotes[key] = "\n".join(content_lines).strip()
-            continue
-        output_lines.append(line)
-        i += 1
-    return "\n".join(output_lines), footnotes

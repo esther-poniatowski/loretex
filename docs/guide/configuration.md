@@ -48,7 +48,9 @@ Controls the treatment of the source before its blocks are read.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `strip_yaml_front_matter` | `bool` | `false` | Remove YAML front matter (`---` delimited) before conversion. |
+| `strip_yaml_front_matter` | `bool` | `false` | Set the YAML front matter apart from the body, in the field `front_matter` of the document. With `false`, its lines read as Markdown. |
+
+As Obsidian reads it, the front matter opens only on the first line of the source, a line holding `---` alone. The front matter closes at the next such line.
 
 ### `read.headings`
 
@@ -232,7 +234,7 @@ Default `text_escape_map` entries:
 | `%` | `\%` |
 | `&` | `\&` |
 
-The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a control symbol such as `\%`, or a command such as `\url{...}` together with its bracket and brace arguments. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
+The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a command such as `\url{...}` together with its bracket and brace arguments, or one of the escapes `\(`, `\)`, `\[`, `\]`, `\,`, `\;`, `\:` and `\\`. Any other backslash before a punctuation character, such as `\%`, makes the character literal, and the generator escapes every special character of LaTeX in it. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
 
 Default `character_normalization` entries normalize typographic Unicode characters (right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
 
@@ -395,6 +397,14 @@ write:
       default_environment_template: "{type}box"
       title_template: "[{title}]"
 ```
+
+### `write.latex.quotations`
+
+Controls the quotations that are not callouts, such as `> A quoted line.`.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `environment` | `str` | `"quote"` | LaTeX environment enclosing the blocks of a quotation. |
 
 ### `write.latex.tables`
 

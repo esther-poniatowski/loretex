@@ -15,7 +15,6 @@ from loretex.config.exceptions import SpecValidationError
 from loretex.conversion import (
     ConversionConfig,
     ConversionError,
-    InvalidMathBlockError,
     MarkdownToLaTeXConverter,
 )
 
@@ -110,7 +109,7 @@ def test_later_conversion_failure_preserves_previous_outputs(tmp_path: Path) -> 
     good = tmp_path / "good.md"
     bad = tmp_path / "bad.md"
     good.write_text("# Good\n\nAccepted.\n", encoding="utf-8")
-    bad.write_text("# Bad\n\n$$\nunclosed\n", encoding="utf-8")
+    bad.write_text("No heading for the declared title.\n", encoding="utf-8")
     output_dir = tmp_path / "out"
     output_dir.mkdir()
     good_output = output_dir / "good.tex"
@@ -123,12 +122,16 @@ def test_later_conversion_failure_preserves_previous_outputs(tmp_path: Path) -> 
             "output_dir": "out",
             "chapters": [
                 {"file": "good.md", "output": "good.tex"},
-                {"file": "bad.md", "output": "bad.tex"},
+                {
+                    "file": "bad.md",
+                    "output": "bad.tex",
+                    "title": {"output": "bad-title.tex", "template": "{title}"},
+                },
             ],
         },
     )
 
-    with pytest.raises(InvalidMathBlockError):
+    with pytest.raises(ConversionError, match="requires a heading"):
         convert_spec(spec)
 
     assert good_output.read_text(encoding="utf-8") == "accepted good"

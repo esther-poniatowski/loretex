@@ -1,28 +1,34 @@
-"""Reading of Markdown blocks into the document model."""
+"""Reading of Markdown blocks into the document model.
+
+:class:`MarkdownParser` reads the blocks of a source over views of its lines, which keep their
+source offsets inside every container. Merismos segments the whole source first, under the
+contract ``merismos:span-kinds@1``, and its regions decide the block kinds that it defines: the
+front matter, the headings, the fenced and indented code, the display formulas and the
+quotations, callouts included. The parser reads the other blocks itself: the lists, the tables,
+the horizontal rules, the image lines and the paragraphs. The inline reader then reads the text of
+each block from the regions of Merismos that lie in its lines.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
-from typing import Mapping
+from typing import Sequence
 
+from merismos import Region, content_view, segment
+
+from ._lines import LineView, split_lines
 from .constants import TAB_WIDTH
-from .exceptions import (
-    InvalidCalloutError,
-    InvalidCodeFenceError,
-    InvalidHeadingError,
-    InvalidImageError,
-    InvalidListError,
-    InvalidMathBlockError,
-)
+from .exceptions import InvalidImageError, InvalidListError
 from .inline_parser import InlineParser
-from .labels import slugify
 from .nodes import (
+    BlockQuote,
     Callout,
     CodeBlock,
     Document,
     HorizontalRule,
     Image,
+    Inline,
     List,
     ListItem,
     MathBlock,
@@ -35,24 +41,67 @@ from .nodes import (
 )
 from .read_config import ReadConfig
 
+BLOCK_KINDS = frozenset({"heading", "fenced-code", "indented-code", "quotation"})
+"""Kinds of the Merismos regions that open a block wherever they start a line."""
 
-@dataclass(frozen=True)
+_FORMULA_LABEL = re.compile(r"^\s+\{#(?P<label>[A-Za-z0-9:_-]+)\}\s*$")
+"""Label written after the closing delimiter of a display formula, such as ``{#eq:energy}``."""
+
+
+@dataclass
 class _ReadContext:
-    """Settings and inline reader of one call of :meth:`MarkdownParser.parse`."""
+    """Source, regions, settings and inline reader of one call of :meth:`MarkdownParser.parse`."""
 
+    source: str
     settings: ReadConfig
     inline: InlineParser
+    regions: Sequence[Region]
+    blocks: dict[int, Region] = field(default_factory=dict)
+    formulas: dict[int, Region] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for region in self.regions:
+            if region.kind in BLOCK_KINDS:
+                self.blocks.setdefault(region.range.start, region)
+            elif region.kind == "display-math":
+                self.formulas.setdefault(region.range.start, region)
+
+    def block_at(self, line: LineView) -> Region | None:
+        """Return the block region that starts on a line, after its indentation, if any."""
+        for offset in range(line.start, line.start + line.indent + 1):
+            region = self.blocks.get(offset)
+            if region is not None:
+                return region
+        return None
+
+    def formula_at(self, line: LineView) -> tuple[Region, str | None] | None:
+        """Return the display formula that fills a line from its indentation, with its label.
+
+        A formula is a block when no text precedes it on its first line, and when at most a
+        label written ``{#label}`` follows it on its last line. A formula inside a sentence is
+        inline content of its paragraph.
+        """
+        for offset in range(line.start, line.start + line.indent + 1):
+            region = self.formulas.get(offset)
+            if region is None:
+                continue
+            line_end = self.source.find("\n", region.range.end)
+            rest = self.source[region.range.end : line_end if line_end >= 0 else None]
+            rest = rest.rstrip("\r")
+            if rest.strip() == "":
+                return region, None
+            label = _FORMULA_LABEL.match(rest)
+            return (region, label.group("label")) if label else None
+        return None
+
+    def read_inline(self, views: Sequence[LineView]) -> list[Inline]:
+        """Read the text of a block whose lines are given."""
+        return self.inline.parse_views(views, self.regions)
 
 
 class MarkdownParser:
     """Read Markdown blocks into the document model; an :class:`InlineParser` reads their text."""
 
-    _code_fence_pattern = re.compile(r"^(?P<indent>[ \t]*)```(?P<lang>[A-Za-z0-9_-]+)?\s*$")
-    _code_fence_end_pattern = re.compile(r"^[ \t]*```\s*$")
-    _callout_header_pattern = re.compile(
-        r"^(?P<indent>[ \t]*)> \[!(?P<type>[A-Za-z]+)\](?:\s+(?P<title>.*))?$"
-    )
-    _heading_pattern = re.compile(r"^(?P<marks>#{1,6})[ \t]+(?P<title>.+)$")
     _list_item_pattern = re.compile(
         r"^(?P<indent>[ \t]*)(?P<marker>(?:[-*+])|(?:\d+\.))\s+(?P<content>.*)$"
     )
@@ -62,26 +111,18 @@ class MarkdownParser:
     _table_row_pattern = re.compile(r"^\|(.+)\|$")
     _table_separator_pattern = re.compile(r"^\|[\s:|-]+\|$")
     _horizontal_rule_pattern = re.compile(r"^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$")
-    _math_fence_end_pattern = re.compile(
-        r"^(?P<delimiter>\$\$|\\\])(?:\s+\{#(?P<label>[A-Za-z0-9:_-]+)\})?\s*$"
-    )
+    _quote_prefix = re.compile(r"^[ \t]*> ?")
+    _callout_header = re.compile(r"^\[!(?P<type>[^\]]+)\][+-]?(?P<title>.*)$")
 
-    def parse(
-        self,
-        source: str,
-        settings: ReadConfig | None = None,
-        footnotes: Mapping[str, str] | None = None,
-    ) -> Document:
+    def parse(self, source: str, settings: ReadConfig | None = None) -> Document:
         """Read a Markdown source into a document.
 
         Parameters
         ----------
         source : str
-            Markdown source, without its footnote definitions.
+            Markdown source.
         settings : ReadConfig, optional
             Settings of the reader; the default reads with the default settings.
-        footnotes : Mapping[str, str], optional
-            Text of each footnote definition of the source, by its key.
 
         Returns
         -------
@@ -89,57 +130,78 @@ class MarkdownParser:
             Document that holds the blocks of the source, titled by its first heading.
         """
         settings = settings or ReadConfig()
-        ctx = _ReadContext(settings=settings, inline=InlineParser(settings, footnotes))
-        children = self._parse_lines(source.splitlines(), ctx)
+        source, footnotes = _extract_footnotes(source)
+        regions = list(segment(source, "markdown"))
+        lines = split_lines(source)
+        front_matter = None
+        opening = next((region for region in regions if region.kind == "frontmatter"), None)
+        if opening is not None and settings.parsing.strip_yaml_front_matter:
+            front_matter = content_view(source, opening).text
+            lines = [line for line in lines if line.start > opening.range.end]
+        ctx = _ReadContext(
+            source=source,
+            settings=settings,
+            inline=InlineParser(settings, footnotes),
+            regions=regions,
+        )
+        children = self._parse_lines(lines, ctx)
         first = next((child for child in children if isinstance(child, Section)), None)
         if first is not None and settings.headings.drop_first_heading:
             children.remove(first)
-        return Document(children=children, title=first.title if first is not None else None)
+        return Document(
+            children=children,
+            title=first.title if first is not None else None,
+            front_matter=front_matter,
+        )
 
-    def _parse_lines(self, lines: list[str], ctx: _ReadContext) -> list[Node]:
-        """Parse a list of lines into AST nodes."""
+    # --- Blocks ------------------------------------------------
+
+    def _parse_lines(self, lines: Sequence[LineView], ctx: _ReadContext) -> list[Node]:
+        """Read the blocks of a container, given the views of its lines."""
         nodes: list[Node] = []
         i = 0
-
         while i < len(lines):
-            raw_line = lines[i]
-            normalized_line = self._normalized_line(raw_line)
-
-            if self._is_blank(normalized_line):
+            line = lines[i]
+            if line.is_blank():
                 i += 1
                 continue
 
-            if self._is_callout_header(raw_line):
-                callout, consumed = self._parse_callout(lines, i, ctx)
-                nodes.append(callout)
+            region = ctx.block_at(line)
+            if region is not None:
+                consumed = _lines_until(lines, i, region.range.end)
+                nodes.append(self._read_block(region, lines[i : i + consumed], ctx))
                 i += consumed
                 continue
 
-            if self._is_code_fence_start(normalized_line):
-                code_block, consumed = self._parse_code_block(lines, i, ctx)
-                nodes.append(code_block)
+            formula = ctx.formula_at(line)
+            if formula is not None:
+                region, label = formula
+                consumed = _lines_until(lines, i, region.range.end)
+                nodes.append(
+                    MathBlock(
+                        content=_formula_text(ctx.source, region),
+                        label=label,
+                        paragraph_break_before=i > 0 and lines[i - 1].is_blank(),
+                        paragraph_break_after=i + consumed < len(lines)
+                        and lines[i + consumed].is_blank(),
+                    )
+                )
                 i += consumed
                 continue
 
-            if self._is_math_block_start(normalized_line):
-                math_block, consumed = self._parse_math_block(lines, i)
-                nodes.append(math_block)
-                i += consumed
-                continue
-
-            if self._is_heading(normalized_line):
-                nodes.append(self._parse_heading(normalized_line, i, ctx))
+            if self._horizontal_rule_pattern.match(line.text):
+                nodes.append(HorizontalRule())
                 i += 1
                 continue
 
-            if self._is_list_item(normalized_line):
+            if self._list_item_pattern.match(line.text):
                 list_node, consumed = self._parse_list(lines, i, ctx)
                 nodes.append(list_node)
                 i += consumed
                 continue
 
-            if self._is_image_line(normalized_line):
-                nodes.append(self._parse_image_line(normalized_line, i))
+            if self._image_line_pattern.match(line.text.strip()):
+                nodes.append(self._parse_image_line(line, i))
                 i += 1
                 continue
 
@@ -149,314 +211,246 @@ class MarkdownParser:
                 i += consumed
                 continue
 
-            if self._is_horizontal_rule(normalized_line):
-                nodes.append(HorizontalRule())
-                i += 1
-                continue
-
-            paragraph_lines = [normalized_line]
-            i += 1
-            while i < len(lines):
-                raw_line = lines[i]
-                normalized_line = self._normalized_line(raw_line)
-                if self._is_blank(normalized_line):
-                    break
-                if self._is_callout_header(raw_line):
-                    break
-                if self._is_code_fence_start(normalized_line):
-                    break
-                if self._is_math_block_start(normalized_line):
-                    break
-                if self._is_heading(normalized_line):
-                    break
-                if self._is_list_item(normalized_line):
-                    break
-                if self._is_image_line(normalized_line):
-                    break
-                if self._is_table_start(lines, i):
-                    break
-                if self._is_horizontal_rule(normalized_line):
-                    break
-                paragraph_lines.append(normalized_line)
-                i += 1
-
-            nodes.append(Paragraph(children=ctx.inline.parse("\n".join(paragraph_lines))))
-
+            consumed = self._paragraph_length(lines, i, ctx)
+            nodes.append(Paragraph(children=ctx.read_inline(lines[i : i + consumed])))
+            i += consumed
         return nodes
 
-    def _parse_code_block(
-        self, lines: list[str], start_idx: int, ctx: _ReadContext
-    ) -> tuple[CodeBlock | RawBlock, int]:
-        """Parse a fenced code block; a block in a raw TeX language becomes a raw block."""
-        normalized_start = self._normalized_line(lines[start_idx])
-        match = self._code_fence_pattern.match(normalized_start)
-        if not match:
-            raise InvalidCodeFenceError(start_idx + 1, lines[start_idx])
-        indent = match.group("indent") or ""
-        language = match.group("lang")
+    def _paragraph_length(self, lines: Sequence[LineView], start: int, ctx: _ReadContext) -> int:
+        """Count the lines of the paragraph that starts at a line.
 
-        content_lines: list[str] = []
-        i = start_idx + 1
-        while i < len(lines):
-            normalized_line = self._normalized_line(lines[i])
-            if self._code_fence_end_pattern.match(normalized_line):
-                i += 1
-                break
-            if indent and normalized_line.startswith(indent):
-                content_lines.append(normalized_line[len(indent) :])
-            else:
-                content_lines.append(normalized_line)
-            i += 1
-        else:
-            raise InvalidCodeFenceError(start_idx + 1, lines[start_idx])
-
-        content = "\n".join(content_lines)
-        if ctx.settings.code_blocks.is_raw_tex(language):
-            return RawBlock(format="tex", text=content), i - start_idx
-        return CodeBlock(language=language, content=content), i - start_idx
-
-    def _parse_math_block(self, lines: list[str], start_idx: int) -> tuple[MathBlock, int]:
-        """Parse block math delimited by $$ or \\[."""
-        start_line = self._normalized_line(lines[start_idx]).strip()
-        paragraph_break_before = start_idx > 0 and self._is_blank(
-            self._normalized_line(lines[start_idx - 1])
-        )
-        if start_line in {"$$", "\\["}:
-            end_delimiter = "$$" if start_line == "$$" else "\\]"
-            content_lines: list[str] = []
-            i = start_idx + 1
-            while i < len(lines):
-                line = self._normalized_line(lines[i]).strip()
-                end_match = self._math_fence_end_pattern.match(line)
-                if end_match and end_match.group("delimiter") == end_delimiter:
-                    i += 1
-                    return (
-                        MathBlock(
-                            content="\n".join(content_lines),
-                            label=end_match.group("label"),
-                            paragraph_break_before=paragraph_break_before,
-                            paragraph_break_after=i < len(lines)
-                            and self._is_blank(self._normalized_line(lines[i])),
-                        ),
-                        i - start_idx,
-                    )
-                content_lines.append(self._normalized_line(lines[i]))
-                i += 1
-            raise InvalidMathBlockError(start_idx + 1, lines[start_idx])
-
-        if start_line.startswith("$$") and start_line.endswith("$$") and len(start_line) > 4:
-            content = start_line[2:-2].strip()
-            return (
-                MathBlock(
-                    content=content,
-                    paragraph_break_before=paragraph_break_before,
-                    paragraph_break_after=start_idx + 1 < len(lines)
-                    and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-                ),
-                1,
-            )
-
-        if start_line.startswith("\\[") and start_line.endswith("\\]") and len(start_line) > 4:
-            content = start_line[2:-2].strip()
-            return (
-                MathBlock(
-                    content=content,
-                    paragraph_break_before=paragraph_break_before,
-                    paragraph_break_after=start_idx + 1 < len(lines)
-                    and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-                ),
-                1,
-            )
-
-        return (
-            MathBlock(
-                content=start_line,
-                paragraph_break_before=paragraph_break_before,
-                paragraph_break_after=start_idx + 1 < len(lines)
-                and self._is_blank(self._normalized_line(lines[start_idx + 1])),
-            ),
-            1,
-        )
-
-    def _parse_callout(
-        self, lines: list[str], start_idx: int, ctx: _ReadContext
-    ) -> tuple[Callout, int]:
-        """Parse callout block."""
-        header_line = lines[start_idx]
-        match = self._callout_header_pattern.match(header_line)
-        if not match:
-            raise InvalidCalloutError(start_idx + 1, header_line)
-        callout_type = match.group("type")
-        title = ctx.inline.parse(match.group("title")) if match.group("title") else None
-
-        content_lines: list[str] = []
-        i = start_idx + 1
+        A paragraph ends before a blank line, a block region, a display formula on lines of its
+        own, a horizontal rule, a list item, an image line or a table. An inline region that
+        crosses a blank line, such as a display formula, keeps the paragraph open to its end.
+        """
+        open_until = -1
+        i = start
         while i < len(lines):
             line = lines[i]
-            if self._is_callout_header(line):
-                break
-            if not self._is_blockquote_line(line):
-                break
-            content_lines.append(self._strip_callout_prefix(line))
+            if i > start and line.start > open_until:
+                if (
+                    line.is_blank()
+                    or ctx.block_at(line) is not None
+                    or ctx.formula_at(line) is not None
+                    or self._horizontal_rule_pattern.match(line.text)
+                    or self._list_item_pattern.match(line.text)
+                    or self._image_line_pattern.match(line.text.strip())
+                    or self._is_table_start(lines, i)
+                ):
+                    break
+            for region in ctx.regions:
+                if line.start <= region.range.start <= line.end and region.kind != "frontmatter":
+                    open_until = max(open_until, region.range.end)
             i += 1
+        return i - start
 
-        children = self._parse_lines(content_lines, ctx)
-        return Callout(callout_type=callout_type, title=title, children=children), i - start_idx
+    def _read_block(
+        self, region: Region, lines: Sequence[LineView], ctx: _ReadContext
+    ) -> Node:
+        """Build the node of a block region from the lines that it covers."""
+        if region.kind == "heading":
+            return self._read_heading(region, ctx)
+        if region.kind == "quotation":
+            return self._read_quotation(region, lines, ctx)
+        text = _strip_line_ending(content_view(ctx.source, region).text)
+        if region.kind == "indented-code":
+            return CodeBlock(language=None, content=text)
+        info = str(region.attributes.get("info") or "").strip()
+        language = info.split()[0] if info else None
+        indent = region.range.start - lines[0].start
+        if indent:
+            text = "\n".join(_remove_indent(line, indent) for line in text.split("\n"))
+        if ctx.settings.code_blocks.is_raw_tex(language):
+            return RawBlock(format="tex", text=text)
+        return CodeBlock(language=language, content=text)
 
-    def _parse_heading(self, line: str, line_idx: int, ctx: _ReadContext) -> Section:
-        """Parse Markdown heading line."""
-        match = self._heading_pattern.match(line)
-        if not match:
-            raise InvalidHeadingError(line_idx + 1, line)
-        level = ctx.settings.headings.relative_level(len(match.group("marks")))
-        title = match.group("title").strip()
+    def _read_heading(self, region: Region, ctx: _ReadContext) -> Section:
+        """Build a heading, whose level the reader takes relative to the anchor."""
+        assert region.content is not None
+        view = LineView(region.content.start, ctx.source[region.content.start : region.content.end])
+        level = int(region.attributes["level"])  # type: ignore[arg-type]
+        text = view.text.strip()
         return Section(
-            level=level,
-            title=ctx.inline.parse(title),
-            text=title,
-            identifier=slugify(title, ctx.settings.labels.label_separator),
+            level=ctx.settings.headings.relative_level(level),
+            title=ctx.read_inline([view.strip()]),
+            text=text,
+            identifier=ctx.inline.heading_identifier(text),
         )
 
-    def _parse_list(
-        self, lines: list[str], start_idx: int, ctx: _ReadContext
-    ) -> tuple[List, int]:
-        """Parse list starting at start_idx."""
-        start_line = self._normalized_line(lines[start_idx])
-        match = self._list_item_pattern.match(start_line)
-        if not match:
-            raise InvalidListError(start_idx + 1, start_line)
+    def _read_quotation(
+        self, region: Region, lines: Sequence[LineView], ctx: _ReadContext
+    ) -> Node:
+        """Build a callout or a quotation from its lines, without their markers."""
+        inner = []
+        for line in lines:
+            prefix = self._quote_prefix.match(line.text)
+            inner.append(line.narrow(prefix.end()) if prefix else line)
+        callout_type = region.attributes.get("callout")
+        if callout_type is None:
+            return BlockQuote(children=self._parse_lines(inner, ctx))
+        header = self._callout_header.match(inner[0].text)
+        title = None
+        if header is not None:
+            title_view = inner[0].narrow(header.start("title")).strip()
+            title = ctx.read_inline([title_view]) if title_view.text else None
+        return Callout(
+            callout_type=str(callout_type),
+            title=title,
+            children=self._parse_lines(inner[1:], ctx),
+        )
 
-        base_indent = self._indent_width(match.group("indent"))
-        ordered = self._is_ordered_marker(match.group("marker"))
+    def _parse_image_line(self, line: LineView, line_idx: int) -> Image:
+        """Read an HTML image tag that fills a line."""
+        match = self._image_line_pattern.match(line.text.strip())
+        if not match:
+            raise InvalidImageError(line_idx + 1, line.text)
+        return Image(source_path=match.group("path"), width_px=int(match.group("width")))
+
+    # --- Lists -------------------------------------------------
+
+    def _parse_list(
+        self, lines: Sequence[LineView], start_idx: int, ctx: _ReadContext
+    ) -> tuple[List, int]:
+        """Read the items of a list that starts at a line."""
+        match = self._list_item_pattern.match(lines[start_idx].text)
+        if not match:
+            raise InvalidListError(start_idx + 1, lines[start_idx].text)
+        base_indent = _indent_width(match.group("indent"))
+        ordered = match.group("marker").endswith(".")
         list_node = List(ordered=ordered)
 
         i = start_idx
         while i < len(lines):
-            normalized_line = self._normalized_line(lines[i])
-            if self._is_blank(normalized_line):
+            line = lines[i]
+            if line.is_blank():
                 i += 1
                 continue
-            item_match = self._list_item_pattern.match(normalized_line)
-            if not item_match:
+            item_match = self._list_item_pattern.match(line.text)
+            if not item_match or self._horizontal_rule_pattern.match(line.text):
                 break
-            indent = self._indent_width(item_match.group("indent"))
-            if indent != base_indent:
+            if _indent_width(item_match.group("indent")) != base_indent:
                 break
-            if self._is_ordered_marker(item_match.group("marker")) != ordered:
+            if item_match.group("marker").endswith(".") != ordered:
                 break
             item, consumed = self._parse_list_item(lines, i, item_match, ctx)
             list_node.items.append(item)
             i += consumed
-
         return list_node, i - start_idx
 
     def _parse_list_item(
         self,
-        lines: list[str],
+        lines: Sequence[LineView],
         start_idx: int,
         match: re.Match[str],
         ctx: _ReadContext,
     ) -> tuple[ListItem, int]:
-        """Parse a list item and its continuation lines."""
-        base_indent = self._indent_width(match.group("indent"))
+        """Read a list item and its continuation lines, without its marker and indentation."""
+        base_indent = _indent_width(match.group("indent"))
         content_indent = match.start("content")
-        item_lines: list[str] = []
-        first_content = match.group("content").strip()
-        if first_content:
-            item_lines.append(first_content)
+        item_lines: list[LineView] = []
+        first = lines[start_idx].narrow(content_indent)
+        # Trailing spaces of the first line of an item carry no meaning, as before.
+        first = LineView(first.start, first.text.rstrip())
+        if not first.is_blank():
+            item_lines.append(first)
 
         i = start_idx + 1
         while i < len(lines):
-            normalized_line = self._normalized_line(lines[i])
-            if self._is_blank(normalized_line):
-                item_lines.append("")
+            line = lines[i]
+            if line.is_blank():
+                item_lines.append(LineView(line.start, ""))
                 i += 1
                 continue
-            next_match = self._list_item_pattern.match(normalized_line)
-            if next_match:
-                next_indent = self._indent_width(next_match.group("indent"))
-                if next_indent <= base_indent:
-                    break
-            current_indent = self._indent_width(normalized_line)
-            if current_indent <= base_indent:
+            next_match = self._list_item_pattern.match(line.text)
+            if next_match and _indent_width(next_match.group("indent")) <= base_indent:
                 break
-            item_lines.append(self._dedent_line(normalized_line, content_indent))
+            if _indent_width(line.text) <= base_indent:
+                break
+            if len(line.text) <= content_indent:
+                item_lines.append(line.narrow(line.indent))
+            else:
+                item_lines.append(line.narrow(min(content_indent, line.indent)))
             i += 1
-
         children = self._parse_lines(item_lines, ctx) if item_lines else []
         return ListItem(content=children), i - start_idx
 
-    def _parse_image_line(self, line: str, line_idx: int) -> Image:
-        """Parse HTML image tag line."""
-        match = self._image_line_pattern.match(line.strip())
-        if not match:
-            raise InvalidImageError(line_idx + 1, line)
-        return Image(
-            source_path=match.group("path"),
-            width_px=int(match.group("width")),
-        )
+    # --- Tables ------------------------------------------------
 
-    def _is_table_start(self, lines: list[str], idx: int) -> bool:
-        """Check if a table starts at the given index."""
+    def _is_table_start(self, lines: Sequence[LineView], idx: int) -> bool:
+        """Whether a table, a header row and a separator row, starts at a line."""
         if idx + 1 >= len(lines):
             return False
-        header_line = self._normalized_line(lines[idx]).strip()
-        separator_line = self._normalized_line(lines[idx + 1]).strip()
         return (
-            self._table_row_pattern.match(header_line) is not None
-            and self._table_separator_pattern.match(separator_line) is not None
+            self._table_row_pattern.match(lines[idx].text.strip()) is not None
+            and self._table_separator_pattern.match(lines[idx + 1].text.strip()) is not None
         )
 
     def _parse_table(
-        self, lines: list[str], start_idx: int, ctx: _ReadContext
+        self, lines: Sequence[LineView], start_idx: int, ctx: _ReadContext
     ) -> tuple[Table, int]:
-        """Parse a Markdown table starting at start_idx.
+        """Read a Markdown table that starts at a line.
 
         The header cells are read as written. A body cell may end with its spans, such as
         ``{col=2}``; a cell that spans several columns replaces the cells that follow it.
         """
-        header_line = self._normalized_line(lines[start_idx]).strip()
-        separator_line = self._normalized_line(lines[start_idx + 1]).strip()
-
         header = [
-            TableCell(children=ctx.inline.parse(cell)) for cell in self._parse_table_row(header_line)
+            TableCell(children=ctx.read_inline([cell]))
+            for cell in self._row_cells(lines[start_idx], ctx)
         ]
-        alignments = self._parse_alignments(separator_line)
+        alignments = self._parse_alignments(lines[start_idx + 1].text.strip())
 
         rows: list[list[TableCell]] = []
         i = start_idx + 2
         while i < len(lines):
-            normalized_line = self._normalized_line(lines[i]).strip()
-            if not self._table_row_pattern.match(normalized_line):
+            if not self._table_row_pattern.match(lines[i].text.strip()):
                 break
-            rows.append(self._parse_body_cells(self._parse_table_row(normalized_line), ctx))
+            rows.append(self._parse_body_cells(self._row_cells(lines[i], ctx), ctx))
             i += 1
-
         return Table(alignments=alignments, header=header, rows=rows), i - start_idx
 
-    def _parse_body_cells(self, cells: list[str], ctx: _ReadContext) -> list[TableCell]:
+    def _row_cells(self, line: LineView, ctx: _ReadContext) -> list[LineView]:
+        """Split a table row at its pipes, outside the inline regions and the escapes."""
+        row = line.strip()
+        inside = row.narrow(1)
+        inside = LineView(inside.start, inside.text[:-1]) if inside.text.endswith("|") else inside
+        covered = [
+            region.range
+            for region in ctx.regions
+            if region.kind != "frontmatter"
+            and inside.start <= region.range.start < inside.end
+        ]
+        cells: list[LineView] = []
+        cell_start = 0
+        index = 0
+        while index < len(inside.text):
+            offset = inside.start + index
+            char = inside.text[index]
+            if char == "\\":
+                index += 2
+                continue
+            if char == "|" and not any(span.start <= offset < span.end for span in covered):
+                cells.append(LineView(inside.start + cell_start, inside.text[cell_start:index]))
+                cell_start = index + 1
+            index += 1
+        cells.append(LineView(inside.start + cell_start, inside.text[cell_start:]))
+        return [cell.strip() for cell in cells]
+
+    def _parse_body_cells(self, cells: list[LineView], ctx: _ReadContext) -> list[TableCell]:
         """Read the cells of a body row with their spans."""
         body: list[TableCell] = []
         idx = 0
         while idx < len(cells):
             content, col_span, row_span = _parse_cell_span(cells[idx])
             body.append(
-                TableCell(children=ctx.inline.parse(content), col_span=col_span, row_span=row_span)
+                TableCell(children=ctx.read_inline([content]), col_span=col_span, row_span=row_span)
             )
             idx += col_span if col_span > 1 else 1
         return body
 
-    def _parse_table_row(self, line: str) -> list[str]:
-        """Parse a table row into cell contents."""
-        content = line.strip("|")
-        return [cell.strip() for cell in content.split("|")]
-
     def _parse_alignments(self, separator_line: str) -> list[str]:
-        """Parse alignment indicators from separator row."""
-        content = separator_line.strip("|")
-        cells = [cell.strip() for cell in content.split("|")]
+        """Read the alignment of each column from the separator row."""
         alignments: list[str] = []
-        for cell in cells:
+        for cell in (cell.strip() for cell in separator_line.strip("|").split("|")):
             if cell.startswith(":") and cell.endswith(":"):
                 alignments.append("c")
             elif cell.endswith(":"):
@@ -465,109 +459,70 @@ class MarkdownParser:
                 alignments.append("l")
         return alignments
 
-    def _normalized_line(self, line: str) -> str:
-        """Apply blockquote stripping when applicable."""
-        if self._is_callout_header(line):
-            return line
-        return self._strip_leading_chevron(line)
 
-    def _strip_leading_chevron(self, line: str) -> str:
-        """Strip leading blockquote chevron while preserving indentation."""
-        match = re.match(r"^(?P<indent>[ \t]*)> ?(?P<rest>.*)$", line)
-        if match:
-            return f"{match.group('indent')}{match.group('rest')}"
-        return line
-
-    def _strip_callout_prefix(self, line: str) -> str:
-        """Strip callout prefix and leading chevrons."""
-        match = re.match(r"^[ \t]*> ?(.*)$", line)
-        return match.group(1) if match else line
-
-    def _is_blank(self, line: str) -> bool:
-        """Check if line is blank."""
-        return line.strip() == ""
-
-    def _is_code_fence_start(self, line: str) -> bool:
-        """Check if line starts a fenced code block."""
-        return self._code_fence_pattern.match(line) is not None
-
-    def _is_callout_header(self, line: str) -> bool:
-        """Check if line is a callout header."""
-        return self._callout_header_pattern.match(line) is not None
-
-    def _is_blockquote_line(self, line: str) -> bool:
-        """Check if line starts with a blockquote chevron."""
-        return re.match(r"^[ \t]*>", line) is not None
-
-    def _is_heading(self, line: str) -> bool:
-        """Check if line is a heading."""
-        return self._heading_pattern.match(line) is not None
-
-    def _is_list_item(self, line: str) -> bool:
-        """Check if line is a list item."""
-        return self._list_item_pattern.match(line) is not None
-
-    def _is_image_line(self, line: str) -> bool:
-        """Check if line is an image tag on its own line."""
-        return self._image_line_pattern.match(line.strip()) is not None
-
-    def _is_math_block_start(self, line: str) -> bool:
-        """Check if line starts a block math section."""
-        stripped = line.strip()
-        if stripped in {"$$", "\\["}:
-            return True
-        if stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4:
-            return True
-        if stripped.startswith("\\[") and stripped.endswith("\\]") and len(stripped) > 4:
-            return True
-        return False
-
-    def _is_horizontal_rule(self, line: str) -> bool:
-        """Check if line is a horizontal rule."""
-        return self._horizontal_rule_pattern.match(line) is not None
-
-    def _is_ordered_marker(self, marker: str) -> bool:
-        """Check if list marker is ordered."""
-        return marker.endswith(".")
-
-    def _indent_width(self, line: str) -> int:
-        """Compute leading indentation width accounting for tabs."""
-        width = 0
-        for char in line:
-            if char == " ":
-                width += 1
-            elif char == "\t":
-                width += TAB_WIDTH
-            else:
-                break
-        return width
-
-    def _dedent_line(self, line: str, indent: int) -> str:
-        """Remove leading indentation from a line."""
-        if len(line) <= indent:
-            return line.lstrip()
-        return line[indent:]
+def _lines_until(lines: Sequence[LineView], start: int, end: int) -> int:
+    """Count the lines from a line whose first character lies before a source offset."""
+    count = 0
+    while start + count < len(lines) and lines[start + count].start <= end:
+        count += 1
+    return max(count, 1)
 
 
-def _parse_cell_span(cell: str) -> tuple[str, int, int]:
+def _formula_text(source: str, region: Region) -> str:
+    """Return the TeX of a display formula, without its gaps and the line breaks at its ends."""
+    text = content_view(source, region).text
+    if "\n" in text:
+        return _strip_line_ending(text.lstrip("\r").removeprefix("\n")).rstrip(" \t")
+    return text.strip()
+
+
+def _strip_line_ending(text: str) -> str:
+    """Remove one line ending from the end of a text."""
+    for ending in ("\r\n", "\n", "\r"):
+        if text.endswith(ending):
+            return text[: -len(ending)]
+    return text
+
+
+def _remove_indent(line: str, width: int) -> str:
+    """Remove up to ``width`` leading spaces, as CommonMark does for an indented fence."""
+    removed = 0
+    while removed < width and removed < len(line) and line[removed] == " ":
+        removed += 1
+    return line[removed:]
+
+
+def _indent_width(text: str) -> int:
+    """Measure the leading indentation of a text, a tab counting for its tab width."""
+    width = 0
+    for char in text:
+        if char == " ":
+            width += 1
+        elif char == "\t":
+            width += TAB_WIDTH
+        else:
+            break
+    return width
+
+
+def _parse_cell_span(cell: LineView) -> tuple[LineView, int, int]:
     """Read the spans that end a table cell, such as ``{col=2, row=3}``.
 
     Returns
     -------
-    tuple[str, int, int]
-        Text of the cell without its spans, then its numbers of columns and of rows.
+    tuple[LineView, int, int]
+        View of the cell without its spans, then its numbers of columns and of rows.
 
     Examples
     --------
-    >>> _parse_cell_span("Total {col=2}")
-    ('Total', 2, 1)
+    >>> _parse_cell_span(LineView(0, "Total {col=2}"))
+    (LineView(start=0, text='Total'), 2, 1)
     """
-    match = re.search(r"\{([^{}]+)\}\s*$", cell)
+    match = re.search(r"\{([^{}]+)\}\s*$", cell.text)
     col_span = 1
     row_span = 1
     if match:
-        props = match.group(1)
-        for entry in props.split(","):
+        for entry in match.group(1).split(","):
             entry = entry.strip()
             if "=" not in entry:
                 continue
@@ -576,5 +531,52 @@ def _parse_cell_span(cell: str) -> tuple[str, int, int]:
                 col_span = int(value)
             if key == "row":
                 row_span = int(value)
-        cell = cell[: match.start()].rstrip()
+        cell = LineView(cell.start, cell.text[: match.start()].rstrip())
     return cell, col_span, row_span
+
+
+def _extract_footnotes(source: str) -> tuple[str, dict[str, str]]:
+    """Separate the definitions of the footnotes from the rest of a source.
+
+    A definition is a line ``[^key]: text`` with its indented continuation lines.
+
+    Returns
+    -------
+    tuple[str, dict[str, str]]
+        Source without the definitions, then the text of each footnote by its key.
+
+    Examples
+    --------
+    >>> _extract_footnotes("a[^n]\\n[^n]: note\\n")
+    ('a[^n]', {'n': 'note'})
+    """
+    lines = source.splitlines()
+    footnotes: dict[str, str] = {}
+    output_lines: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("[^") and "]: " in line:
+            key, rest = line.split("]: ", 1)
+            content_lines = [rest.rstrip()]
+            i += 1
+            while i < len(lines):
+                next_line = lines[i]
+                if next_line.startswith("[^") and "]: " in next_line:
+                    break
+                if next_line.strip() == "":
+                    content_lines.append("")
+                    i += 1
+                    continue
+                if next_line.startswith("    ") or next_line.startswith("\t"):
+                    content_lines.append(next_line.strip())
+                    i += 1
+                    continue
+                break
+            footnotes[key[2:]] = "\n".join(content_lines).strip()
+            continue
+        output_lines.append(line)
+        i += 1
+    if not footnotes:
+        return source, footnotes
+    return "\n".join(output_lines), footnotes

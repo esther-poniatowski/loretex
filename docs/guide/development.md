@@ -25,6 +25,16 @@ cd tests/fixtures/complex/out
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 ```
 
+## Conformance with Obsidian
+
+Merismos ships no file of conformance cases with its package. Therefore `tests/fixtures/merismos/markdown.yml` copies the cases of the contract `merismos:span-kinds@1` from the pinned release. Each case fixes the regions that Obsidian reads in a text. For each case, the test compares the document model with those regions:
+
+```bash
+conda run -n loretex python -m pytest tests/test_loretex/test_conversion/test_conformance.py
+```
+
+A change that raises the pin also copies the case file of the new release.
+
 ## Checking Output Parity
 
 A refactoring of the converter must leave its LaTeX output unchanged. Two checks compare the output of the working tree with a pinned baseline.

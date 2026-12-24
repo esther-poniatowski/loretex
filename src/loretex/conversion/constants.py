@@ -28,6 +28,25 @@ because prose written for LaTeX uses them in raw commands that the reader does n
 delimit.
 """
 
+# Character escaping for the characters that the source escapes
+DEFAULT_LITERAL_ESCAPE_MAP: dict[str, str] = {
+    "\\": r"\textbackslash{}",
+    "{": r"\{",
+    "}": r"\}",
+    "#": r"\#",
+    "$": r"\$",
+    "%": r"\%",
+    "&": r"\&",
+    "_": r"\_",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+"""Escape sequences of the characters of literal text that the source escapes, such as ``\\_``.
+
+An escaped character stands for itself in every output format, so the writer escapes every
+special character of LaTeX in it.
+"""
+
 # Character escaping for \texttt
 DEFAULT_TEXTTT_ESCAPE_MAP: dict[str, str] = {
     "\\": r"\textbackslash{}",

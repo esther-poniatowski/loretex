@@ -27,11 +27,11 @@ The system is designed for:
 **Modules:**
 
 - `parser.py`:
-  - Reads Markdown blocks into the document model (`nodes.py`).
-  - Handles headings, lists, code blocks, tables with their cell spans, callouts, images, etc.
+  - Reads Markdown blocks into the document model (`nodes.py`), over views of the source lines that keep their offsets (`_lines.py`).
+  - Takes the front matter, the headings, the code blocks, the display formulas and the quotations from the regions of [Merismos](https://github.com/esther-poniatowski/merismos), under the contract `merismos:span-kinds@1`; reads the lists, the tables, the horizontal rules, the image lines and the paragraphs itself.
 
 - `inline_parser.py`:
-  - Reads the text of each block into inline nodes (emphasis, links, citations, footnotes, wiki links, code, mathematics, raw TeX).
+  - Takes the code spans, the formulas, the links and the wikilinks of each block from the regions of Merismos, then reads the escapes, emphasis, marked spans, citations, cross-references, footnotes, line breaks, images and raw TeX itself.
 
 - `nodes.py`:
   - Block and inline node definitions, and the generic visitor interface `NodeVisitor[T]`.

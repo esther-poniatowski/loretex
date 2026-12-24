@@ -38,7 +38,7 @@ def test_label_prefix_is_literal_and_identifiers_come_from_the_reader() -> None:
         "read": {"labels": {"label_separator": "_"}},
         **latex(labels={"auto_label_headings": True, "label_prefix": "sec:"}),
     }
-    output = convert_string("# My Title\n\nSee [it](#My Title).", config=settings)
+    output = convert_string("# My Title\n\nSee [it](#My%20Title).", config=settings)
     assert "\\label{sec:my_title}" in output
     assert "\\ref{sec:my_title}" in output
 

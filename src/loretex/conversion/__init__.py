@@ -30,6 +30,7 @@ from .registry import (
     snapshot_transforms,
 )
 from .nodes import (
+    BlockQuote,
     Callout,
     Citation,
     CitationEntry,
@@ -65,6 +66,7 @@ from .parser import MarkdownParser
 from .transforms import Transform, apply_transforms
 
 __all__ = [
+    "BlockQuote",
     "Callout",
     "Citation",
     "CitationEntry",

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Sequence
 
+from .constants import DEFAULT_LITERAL_ESCAPE_MAP
 from .latex_config import HeadingEnvironment, LaTeXConfig
 from .nodes import (
+    BlockQuote,
     Callout,
     Citation,
     Code,
@@ -161,6 +163,12 @@ class LaTeXGenerator(NodeVisitor[str]):
             return f"\\item {body}"
         return f"\\item\n{body}"
 
+    def visit_block_quote(self, node: BlockQuote) -> str:
+        """Write a quotation in its configured environment."""
+        body = self._join_blocks(self._render_blocks(node.children))
+        environment = self._config.quotations.environment
+        return f"\\begin{{{environment}}}\n{body}\n\\end{{{environment}}}"
+
     def visit_raw_block(self, node: RawBlock) -> str:
         """Write a raw TeX block as is; drop a block of another format."""
         return node.text if node.format == "tex" else ""
@@ -234,8 +242,14 @@ class LaTeXGenerator(NodeVisitor[str]):
     # --- Inline content ----------------------------------------
 
     def visit_text(self, node: Text) -> str:
-        """Write literal text, escaped and then normalized."""
-        escape_map = self._config.inline.text_escape_map
+        """Write literal text, escaped and then normalized.
+
+        Text that the source escapes, such as ``\\_``, is escaped with every special character
+        of LaTeX; other text only with ``inline.text_escape_map``.
+        """
+        escape_map = (
+            DEFAULT_LITERAL_ESCAPE_MAP if node.literal else self._config.inline.text_escape_map
+        )
         escaped = "".join(escape_map.get(char, char) for char in node.text)
         return self._normalize_characters(escaped)
 
@@ -253,7 +267,12 @@ class LaTeXGenerator(NodeVisitor[str]):
         return f"{command}{{{escaped}}}"
 
     def visit_math(self, node: Math) -> str:
-        """Write an inline equation in the template, or after it if it holds no placeholder."""
+        """Write an inline equation in the template, or a display equation as a display block.
+
+        An inline template without a placeholder precedes the equation.
+        """
+        if node.display:
+            return self._config.math.format_block(node.content)
         template = self._config.inline.inline_math_template
         if "{content}" in template:
             return template.format(content=node.content)
@@ -286,7 +305,16 @@ class LaTeXGenerator(NodeVisitor[str]):
         return f"{self._ensure_command(template)}{{{text}}}"
 
     def visit_link(self, node: Link) -> str:
-        """Write a link; a URL that starts with ``#`` refers to a heading of the document."""
+        """Write a link; a URL that starts with ``#`` refers to a heading of the document.
+
+        An embed keeps the ``!`` that the source writes before the link, as before the reader
+        recognized embeds.
+        """
+        prefix = "!" if node.embed else ""
+        return prefix + self._link_body(node)
+
+    def _link_body(self, node: Link) -> str:
+        """Write a link without its embed sign."""
         links = self._config.links
         if node.identifier is not None:
             return links.format_internal(self._config.labels.label(node.identifier))
@@ -326,9 +354,10 @@ class LaTeXGenerator(NodeVisitor[str]):
     def visit_wiki_link(self, node: WikiLink) -> str:
         """Write a wiki link to the label derived from its target."""
         wiki_links = self._config.wiki_links
+        prefix = "!" if node.embed else ""
         if node.alias is not None:
-            return wiki_links.format_alias(node.identifier, node.alias)
-        return wiki_links.format_link(node.identifier)
+            return prefix + wiki_links.format_alias(node.identifier, node.alias)
+        return prefix + wiki_links.format_link(node.identifier)
 
     # --- Helpers -----------------------------------------------
 

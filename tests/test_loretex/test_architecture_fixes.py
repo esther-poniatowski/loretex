@@ -6,7 +6,7 @@ from loretex.api import convert_spec
 from loretex.config.exceptions import SpecValidationError
 from loretex.conversion import (
     ConversionConfig,
-    InvalidCodeFenceError,
+    CodeBlock,
     MarkdownParser,
     MarkdownToLaTeXConverter,
     TransformRegistry,
@@ -18,10 +18,11 @@ def test_conversion_config_rejects_unknown_keys() -> None:
         ConversionConfig.from_dict({"unknown_section": {"value": 1}})
 
 
-def test_markdown_parser_rejects_unterminated_code_fence() -> None:
+def test_markdown_parser_reads_an_unclosed_fence_to_the_end() -> None:
+    """An unclosed fence runs to the end of its container, as Obsidian reads it."""
     parser = MarkdownParser()
-    with pytest.raises(InvalidCodeFenceError):
-        parser.parse("```python\nprint('hello')\n")
+    document = parser.parse("```python\nprint('hello')\n")
+    assert document.children == [CodeBlock(language="python", content="print('hello')")]
 
 
 def test_convert_spec_preserves_relative_chapter_layout(tmp_path: Path) -> None:

@@ -49,10 +49,10 @@ class TestNodeStructure:
         nodes = InlineParser().parse("*a **b** c*")
         assert nodes == [Emphasis([Text("a "), Strong([Text("b")]), Text(" c")])]
 
-    def test_code_span_ends_a_marked_span(self) -> None:
-        """No rule reads across a code span, as before the inline nodes existed."""
+    def test_marked_span_holds_a_code_span(self) -> None:
+        """A marked span may hold a code span, which is one node inside it."""
         nodes = InlineParser().parse("==a `b` c==")
-        assert nodes == [Text("==a "), Code("b"), Text(" c==")]
+        assert nodes == [MarkedSpan(name="highlight", children=[Text("a "), Code("b"), Text(" c")])]
 
     def test_marked_span(self) -> None:
         """Text between two configured markers is a marked span."""
@@ -61,8 +61,18 @@ class TestNodeStructure:
 
     def test_math_is_a_leaf(self) -> None:
         """An inline equation is one node, whose content no other rule reads."""
-        nodes = InlineParser().parse("$a_b * c$ and \\(d\\)")
-        assert nodes == [Math("a_b * c"), Text(" and "), Math("d")]
+        nodes = InlineParser().parse("$a_b * c$ and $$d$$")
+        assert nodes == [Math("a_b * c"), Text(" and "), Math("d", display=True)]
+
+    @pytest.mark.parametrize("char", list("()[],;:\\"))
+    def test_escapes_of_tex_commands_stay_raw(self, char: str) -> None:
+        """An escaped formula delimiter, space or line break stays the TeX command."""
+        assert InlineParser().parse("\\" + char) == [RawInline("tex", "\\" + char)]
+
+    def test_other_escapes_are_literal(self) -> None:
+        """An escaped character outside the TeX commands stands for itself."""
+        nodes = InlineParser().parse("\\*a\\*")
+        assert nodes == [Text("*", literal=True), Text("a"), Text("*", literal=True)]
 
     def test_citation_entries(self) -> None:
         """The keys and locators of a citation group are read into entries."""
@@ -81,11 +91,11 @@ class TestNodeStructure:
         assert InlineParser().parse("x[^missing]") == [Text("x[^missing]")]
 
     def test_raw_tex_commands(self) -> None:
-        """A TeX command with its arguments, and a control symbol, are raw TeX."""
+        """A TeX command with its arguments is raw TeX; an escaped character is literal."""
         nodes = InlineParser().parse("50\\% of \\url{https://example.org/#x}")
         assert nodes == [
             Text("50"),
-            RawInline("tex", "\\%"),
+            Text("%", literal=True),
             Text(" of "),
             RawInline("tex", "\\url{https://example.org/#x}"),
         ]

@@ -318,6 +318,13 @@ class CalloutConfig:
 
 
 @dataclass(frozen=True)
+class QuotationConfig:
+    """Environment of a quotation that is not a callout."""
+
+    environment: str = "quote"
+
+
+@dataclass(frozen=True)
 class TableConfig:
     """Environment and spanning commands of tables."""
 
@@ -400,6 +407,7 @@ class LaTeXConfig:
     code_blocks: CodeBlockConfig = field(default_factory=CodeBlockConfig)
     horizontal_rule: HorizontalRuleConfig = field(default_factory=HorizontalRuleConfig)
     callouts: CalloutConfig = field(default_factory=CalloutConfig)
+    quotations: QuotationConfig = field(default_factory=QuotationConfig)
     tables: TableConfig = field(default_factory=TableConfig)
     math: MathConfig = field(default_factory=MathConfig)
     labels: LabelConfig = field(default_factory=LabelConfig)
@@ -450,6 +458,7 @@ _GROUP_CLASSES: dict[str, type] = {
     "code_blocks": CodeBlockConfig,
     "horizontal_rule": HorizontalRuleConfig,
     "callouts": CalloutConfig,
+    "quotations": QuotationConfig,
     "tables": TableConfig,
     "math": MathConfig,
     "labels": LabelConfig,
